@@ -68,3 +68,12 @@ def test_build(tmp_path):
 	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
 	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20"]
 	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "ACH"}
+
+
+def test_clean_phone_and_website():
+	assert transform.clean_phone("516-442-3340 x 102") == ("516-442-3340", "x 102")
+	assert transform.clean_phone("(603) 329-4259") == ("(603) 329-4259", "")
+	assert transform.clean_phone("call Bob") == ("", "call Bob")
+	assert transform.clean_phone("315 555 0100 / 315 555 0101") == ("315 555 0100", "/ 315 555 0101")
+	assert transform.clean_phone("3155550100315555010131555501023") == ("", "3155550100315555010131555501023")
+	assert transform.clean_website("https://x.test/?gclid=abc") == "https://x.test/"
