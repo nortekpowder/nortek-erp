@@ -13,7 +13,10 @@ ROOT = "All Warehouses"
 OTHER = "Other Locations"
 
 
-def build(nodes, abbr="NPCL"):
+COMPANY = "Nortek Powder Coating LLC"
+
+
+def build(nodes, abbr="NPCL", company=COMPANY):
 	groups, bins = {}, []
 	for n in nodes:
 		if n.get("type") != "bin" or n.get("status") != "active":
@@ -22,9 +25,9 @@ def build(nodes, abbr="NPCL"):
 		area = (n.get("description") or "").split(" / ")[0].strip().title() or OTHER
 		if area.upper() == code.upper():
 			area = OTHER
-		groups.setdefault(area, {"name": f"{area} - {abbr}", "warehouse_name": area, "is_group": 1,
+		groups.setdefault(area, {"name": f"{area} - {abbr}", "warehouse_name": area, "is_group": 1, "company": company,
 			"parent_warehouse": f"{ROOT} - {abbr}"})
-		bins.append({"name": f"{code} - {abbr}", "warehouse_name": code, "is_group": 0,
+		bins.append({"name": f"{code} - {abbr}", "warehouse_name": code, "is_group": 0, "company": company,
 			"parent_warehouse": f"{area} - {abbr}"})
 	return sorted(groups.values(), key=lambda g: g["name"]) + sorted(bins, key=lambda b: b["name"])
 
