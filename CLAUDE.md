@@ -39,5 +39,5 @@ Positions: chemistry, gloss, surface, color, then the match sequence number. Exa
 - Gloss: 0 = 5 ± 3, 2 = 25 ± 5, 6 = 65 ± 5, 9 = 95+. The other digits are assumed to follow digit × 10 + 5 ± 5, but this isn't confirmed by Tom yet.
 - Surface: S smooth, T fine texture, R river texture, V vein texture, X multicolor, W wrinkle, M metallic.
 - Color: A silver/aluminum, B black, C clear, D copper/bronze, G green, H bronze, K gray, O orange, P pink/purple, R red, T tan, U blue, W white, Y yellow.
-- Legacy codes: chemistry `M` was a typo; color `BU` = old blue (now `U`); color `KA` = old gray/silver (now `K` or `A`). Tom says these codes can be removed; how to handle their order history and stock is pending.
+- Legacy codes: chemistry `M` was a typo; color `BU` = old blue (now `U`); color `KA` = old gray/silver (now `K` or `A`). Tom (Dec 4): keep these codes as they are and enabled.
 - Codes that don't match (suffixes like `-N`, customer codes like `PPC-…`, service codes like `CUSTOM`) load with the parsed fields left blank. Never guess.
