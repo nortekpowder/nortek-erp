@@ -32,9 +32,9 @@ def upsert_batch(doctype, records, key_field="name"):
 				)
 			if existing:
 				doc = frappe.get_doc(doctype, existing)
-				before = doc.as_json()
+				before = _snapshot(doc)
 				_apply(doc, rec)
-				if doc.as_json() != before:
+				if _snapshot(doc) != before:
 					doc.save(ignore_permissions=True)
 					result["updated"] += 1
 				else:
@@ -64,3 +64,20 @@ def _apply(doc, rec):
 				doc.append(field, row)
 		else:
 			doc.set(field, value)
+
+
+_META = {"name", "owner", "creation", "modified", "modified_by", "idx", "parent", "parenttype", "parentfield",
+	"docstatus", "doctype"}
+
+
+def _snapshot(doc):
+	"""Field values only, so replacing identical child rows doesn't count as a change."""
+	out = {}
+	for k, v in doc.as_dict(no_default_fields=False).items():
+		if k in _META or k.startswith("_"):
+			continue
+		if isinstance(v, list):
+			v = [{ck: cv for ck, cv in (r.items() if isinstance(r, dict) else r.as_dict().items())
+				if ck not in _META and not ck.startswith("_")} for r in v]
+		out[k] = v
+	return frappe.as_json(out)

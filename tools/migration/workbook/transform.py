@@ -1,0 +1,272 @@
+"""Turn the read-only Sales Order workbook into upsert payloads for ERPNext master data.
+
+Usage:
+    python -I tools/migration/workbook/transform.py <workbook.xlsx> <out_dir>
+
+Writes one JSON file per doctype (records ready for nortek_migration.api.upsert_batch)
+plus report.json listing everything that was skipped or needs Tom's eyes.
+Opens the workbook read-only and never writes to it. No network access.
+"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+import openpyxl
+
+HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parents[3] / "nortek_erp" / "nortek_product"))
+from code_parser import parse  # noqa: E402  (pure Python, no Frappe needed)
+
+COUNTRIES = {"US": "United States", "CA": "Canada", "AE": "United Arab Emirates", "GB": "United Kingdom",
+	"PH": "Philippines", "CN": "China"}
+
+# Workbook spellings -> one template each. ACH is a payment method, not a term, so it keeps its own
+# template rather than being guessed into Net 30 or Due on Receipt.
+TERMS = {"net 30": ("Net 30", 30), "net 45": ("Net 45", 45), "net 15": ("Net 15", 15),
+	"payment on receipt": ("Due on Receipt", 0), "due on receipt": ("Due on Receipt", 0),
+	"payment in advance": ("Payment in Advance", 0), "ach": ("ACH", 0)}
+
+SALES_PARENT = "Sales Team"
+CUSTOMER_GROUP = "All Customer Groups"
+TERRITORY = "All Territories"
+EMAIL_RE = re.compile(r"[\w.+'-]+@[\w-]+(\.[\w-]+)+")
+
+
+def s(v):
+	if v is None:
+		return ""
+	if isinstance(v, float) and v.is_integer():
+		v = int(v)
+	return str(v).strip()
+
+
+def rows(wb, sheet, header_row=2):
+	for i, r in enumerate(wb[sheet].iter_rows(values_only=True)):
+		if i > header_row and r and r[0] is not None and s(r[0]):
+			yield r
+
+
+def norm_zip(z, country):
+	z = s(z)
+	if country == "US" and z.isdigit() and 3 <= len(z) < 5:
+		return z.zfill(5)
+	return z
+
+
+def split_name(full):
+	parts = full.split()
+	if len(parts) <= 1:
+		return full, ""
+	return " ".join(parts[:-1]), parts[-1]
+
+
+def parse_other_contacts(text):
+	"""'Name <email>; Name2 <email2>' -> [(name, email)]. Anything else is returned as leftover text."""
+	people, leftover = [], []
+	for chunk in re.split(r";|\n", text):
+		chunk = chunk.strip()
+		if not chunk:
+			continue
+		m = re.fullmatch(r"(.*?)\s*<\s*([^>]+)\s*>", chunk)
+		if m and EMAIL_RE.fullmatch(m.group(2).strip()):
+			people.append((m.group(1).strip() or m.group(2).strip(), m.group(2).strip()))
+		elif EMAIL_RE.fullmatch(chunk):
+			people.append((chunk, chunk))
+		else:
+			leftover.append(chunk)
+	return people, leftover
+
+
+def build(path):
+	wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+	report = collections.defaultdict(list)
+	out = {k: [] for k in ("Payment Terms Template", "Sales Person", "Customer", "Address", "Contact", "Item")}
+
+	# ---- customers -------------------------------------------------------------
+	cust_rows = list(rows(wb, "Customers"))
+	names = {s(r[0]) for r in cust_rows}
+
+	def parent_of(name):
+		# "Customer - Location" rows stay their own customers (the migration plan loads all 1,522 rows, and
+		# order history refers to them by these names). They're only listed in the report for Tom.
+		if " - " in name and name.split(" - ")[0].strip() in names - {name}:
+			report["location_rows"].append(name)
+		return None
+
+	terms_seen, reps_seen = {}, set()
+	customers, notes_extra = {}, collections.defaultdict(list)
+	address_count = collections.Counter()
+
+	for r in cust_rows:
+		name = s(r[0])
+		parent = parent_of(name)
+		owner = parent or name
+		if not parent:
+			term = s(r[17])
+			term_name = None
+			if term:
+				t = TERMS.get(term.lower())
+				if t:
+					term_name = t[0]
+					terms_seen[t[0]] = t[1]
+				else:
+					report["unknown_payment_terms"].append({"customer": name, "value": term})
+			rep = s(r[19])
+			if rep:
+				reps_seen.add(rep)
+			customers[name] = {
+				"customer_name": name, "customer_type": "Company", "customer_group": CUSTOMER_GROUP,
+				"territory": TERRITORY, "disabled": 0,
+				"payment_terms": term_name, "website": s(r[20]) or None,
+				"preferred_ship_via": s(r[18]) or None,
+				"sales_team": [{"sales_person": rep, "allocated_percentage": 100}] if rep else [],
+			}
+			if s(r[1]).lower() == "archived":
+				report["archived_loaded_active"].append(name)
+			if s(r[21]):
+				notes_extra[name].append(s(r[21]))
+		else:
+			report["location_rows_merged"].append({"row": name, "parent": parent})
+			if s(r[21]):
+				notes_extra[owner].append(f"{name}: {s(r[21])}")
+
+		# addresses
+		ship = (s(r[2]), s(r[3]), s(r[4]), norm_zip(r[5], s(r[6]) or "US"), s(r[6]) or "US")
+		bill = (s(r[7]), s(r[8]), s(r[9]), norm_zip(r[10], s(r[11]) or "US"), s(r[11]) or "US")
+		label = name
+		ship_ok = bool(ship[0] and ship[1])
+		bill_ok = bool(bill[0] and bill[1])
+		same = ship_ok and bill_ok and ship == bill
+
+		def addr(kind, a, is_ship, is_bill):
+			country = COUNTRIES.get(a[4])
+			if not country:
+				report["unknown_country"].append({"customer": name, "value": a[4]})
+				return
+			address_count[owner] += 1
+			out["Address"].append({
+				"nortek_source_key": f"wb:{name}:{kind}", "address_title": label,
+				"address_type": "Shipping" if is_ship else "Billing",
+				"address_line1": a[0][:140], "city": a[1], "state": a[2] or None, "pincode": a[3] or None,
+				"country": country, "is_shipping_address": int(is_ship),
+				"is_primary_address": int(is_bill and not parent),
+				"links": [{"link_doctype": "Customer", "link_name": owner}],
+			})
+
+		if same:
+			addr("main", ship, True, True)
+		else:
+			if ship_ok:
+				addr("ship", ship, True, False)
+			elif ship[0]:
+				notes_extra[owner].append(f"Ship-to from workbook (no city): {ship[0]}")
+				report["address_missing_city"].append({"customer": name, "kind": "ship"})
+			if bill_ok and not parent:
+				addr("bill", bill, False, True)
+			elif bill_ok and parent:
+				report["location_bill_to_dropped"].append(name)
+			elif bill[0]:
+				notes_extra[owner].append(f"Bill-to from workbook (no city): {bill[0]}")
+				report["address_missing_city"].append({"customer": name, "kind": "bill"})
+
+		# contacts
+		people = []
+		if s(r[12]):
+			people.append(("main", s(r[12]), s(r[15]), s(r[14]), s(r[13])))
+		elif s(r[15]) or s(r[14]):
+			people.append(("main", s(r[15]) or name, s(r[15]), s(r[14]), s(r[13])))
+		if s(r[16]):
+			others, leftover = parse_other_contacts(s(r[16]))
+			for i, (n, e) in enumerate(others, 1):
+				people.append((f"other{i}", n, e, "", ""))
+			if leftover:
+				notes_extra[owner].append("Other contacts: " + "; ".join(leftover))
+				report["other_contacts_to_notes"].append({"customer": name, "text": "; ".join(leftover)})
+		for key, full, email, phone, title in people:
+			first, last = split_name(full)
+			c = {"nortek_source_key": f"wb:{name}:{key}", "first_name": first[:140], "last_name": last or None,
+				"designation": title or None, "is_primary_contact": int(key == "main" and not parent),
+				"email_ids": [{"email_id": email, "is_primary": 1}] if email and EMAIL_RE.fullmatch(email) else [],
+				"phone_nos": [{"phone": phone, "is_primary_phone": 1}] if phone else [],
+				"links": [{"link_doctype": "Customer", "link_name": owner}]}
+			if email and not EMAIL_RE.fullmatch(email):
+				report["bad_email"].append({"customer": name, "value": email})
+			out["Contact"].append(c)
+
+	for name, c in customers.items():
+		c["customer_details"] = "\n".join(notes_extra.get(name, [])) or None
+		out["Customer"].append(c)
+	out["Payment Terms Template"] = [
+		{"template_name": t, "terms": [{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date",
+			"credit_days": d}]} for t, d in sorted(terms_seen.items())]
+	out["Sales Person"] = [{"sales_person_name": n, "parent_sales_person": SALES_PARENT, "is_group": 0, "enabled": 1}
+		for n in sorted(reps_seen)]
+
+	# ---- items -----------------------------------------------------------------
+	products = {}
+	for r in rows(wb, "Products"):
+		products[s(r[0])] = {"short": s(r[1]), "desc": s(r[2])}
+	stock_price = {s(r[1]): {"short": s(r[0]), "desc": s(r[2])} for r in rows(wb, "Stock Price") if s(r[1])}
+	inv_types, inv_codes = collections.defaultdict(set), {}
+	for r in rows(wb, "Inventory"):
+		code = s(r[2])
+		if not code:
+			continue
+		inv_codes.setdefault(code, {"short": s(r[1]), "desc": s(r[3])})
+		if s(r[0]) in ("S", "B", "C", "D"):
+			inv_types[code].add(s(r[0]))
+	extra = {}
+	for sheet, ci, di in (("Sales Orders", 4, 5), ("Shipments", 3, 4)):
+		for r in wb[sheet].iter_rows(min_row=4, values_only=True):
+			code = s(r[ci]) if len(r) > ci else ""
+			if code and code not in products:
+				extra.setdefault(code, {"short": "", "desc": s(r[di]), "source": sheet})
+	for code, v in inv_codes.items():
+		if code not in products:
+			extra.setdefault(code, {**v, "source": "Inventory"})
+	report["codes_not_on_products_tab"] = sorted(extra)
+
+	ptype = {"S": "Stock", "B": "Blanket", "C": "Custom Stock", "D": "Delete When Empty"}
+	for code in sorted(set(products) | set(extra)):
+		src = products.get(code) or extra[code]
+		desc = src["desc"] or stock_price.get(code, {}).get("desc") or inv_codes.get(code, {}).get("desc") or code
+		short = src.get("short") or stock_price.get(code, {}).get("short") or inv_codes.get(code, {}).get("short")
+		parsed = parse(code).parsed
+		physical = parsed or code in inv_codes
+		if parsed:
+			group = "Stock Color" if code in stock_price else "Custom Color"
+		else:
+			group = "Other"
+			report["unparsed_codes"].append(code)
+		types = inv_types.get(code, set())
+		if len(types) > 1:
+			report["mixed_inventory_types"].append({"code": code, "types": sorted(types)})
+		out["Item"].append({
+			"item_code": code, "item_name": desc[:140], "description": desc, "item_group": group,
+			"stock_uom": "Pound", "is_stock_item": int(physical), "has_batch_no": int(physical),
+			"include_item_in_manufacturing": 0, "short_code": short or None,
+			"nortek_product_type": ptype[next(iter(types))] if len(types) == 1 else None,
+		})
+
+	report["counts"] = {k: len(v) for k, v in out.items()}
+	return out, dict(report)
+
+
+def main(argv):
+	if len(argv) != 3:
+		sys.exit(__doc__)
+	out, report = build(argv[1])
+	d = Path(argv[2])
+	d.mkdir(parents=True, exist_ok=True)
+	for doctype, recs in out.items():
+		(d / f"{doctype.lower().replace(' ', '_')}.json").write_text(json.dumps(recs, indent=1, default=str))
+	(d / "report.json").write_text(json.dumps(report, indent=1, default=str))
+	print(json.dumps(report["counts"]))
+	print({k: len(v) for k, v in report.items() if k != "counts"})
+
+
+if __name__ == "__main__":
+	main(sys.argv)

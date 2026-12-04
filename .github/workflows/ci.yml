@@ -35,6 +35,11 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Migration tool tests (no Frappe)
+        run: |
+          pip install openpyxl pytest
+          python -m pytest -q tools/migration/workbook
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24

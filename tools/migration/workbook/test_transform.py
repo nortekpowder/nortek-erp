@@ -1,0 +1,70 @@
+"""Runs without Frappe: python -m pytest tools/migration/workbook"""
+
+import openpyxl
+
+import transform
+
+CUST_HDR = ["Customer Name", "Status", "Ship-To Street", "Ship City", "Ship State", "Ship ZIP", "Ship Country",
+	"Bill-To Street", "Bill City", "Bill State", "Bill ZIP", "Bill Country", "Main Contact", "Title", "Phone",
+	"Email", "Other Contacts", "Payment Terms", "Preferred Ship Via", "Sales Rep", "Website", "Notes"]
+
+
+def _sheet(wb, name, header, data):
+	ws = wb.create_sheet(name)
+	ws.append([name])
+	ws.append(["help text"])
+	ws.append(header)
+	for row in data:
+		ws.append(row)
+
+
+def _workbook(tmp_path):
+	wb = openpyxl.Workbook()
+	wb.remove(wb.active)
+	_sheet(wb, "Customers", CUST_HDR, [
+		["Acme Coating", "Archived", "1 Main St", "Rome", "NY", "3440", "US", "1 Main St", "Rome", "NY", "3440", "US",
+		 "Jane Q Doe", "Buyer", "315-555-0100", "jane@acme.test", "Bob <bob@acme.test>; call Kelly", "NET 30", None,
+		 "Tom Chea", None, "Good customer"],
+		["Acme Coating - Utica", "Active", "2 Side St", "Utica", "NY", "13501", "US", "PO Box 9", None, None, None,
+		 None, None, None, None, None, None, "ACH", None, None, None, None],
+	])
+	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
+		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
+	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [["W023", "S0SW23", "White"]])
+	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [["S", "B020", "P9SB20", "Black"]])
+	_sheet(wb, "Sales Orders", ["Date", "SO #", "Customer", "PO", "Product Code", "Desc"],
+		[[None, "SO1", "Acme Coating", "1", "H1ST130", "Ivory"]])
+	_sheet(wb, "Shipments", ["Ship Date", "SO #", "Customer", "Product Code", "Description"], [])
+	p = tmp_path / "wb.xlsx"
+	wb.save(p)
+	return p
+
+
+def test_build(tmp_path):
+	out, report = transform.build(_workbook(tmp_path))
+	cust = {c["customer_name"]: c for c in out["Customer"]}
+	assert set(cust) == {"Acme Coating", "Acme Coating - Utica"}  # location rows stay customers
+	assert cust["Acme Coating"]["disabled"] == 0  # archived comes over active
+	assert cust["Acme Coating"]["payment_terms"] == "Net 30"
+	assert cust["Acme Coating - Utica"]["payment_terms"] == "ACH"
+	assert cust["Acme Coating"]["sales_team"][0]["sales_person"] == "Tom Chea"
+	assert "call Kelly" in cust["Acme Coating"]["customer_details"]
+	assert "PO Box 9" in cust["Acme Coating - Utica"]["customer_details"]  # bill-to without city kept as a note
+
+	addrs = {a["nortek_source_key"]: a for a in out["Address"]}
+	assert addrs["wb:Acme Coating:main"]["pincode"] == "03440"
+	assert addrs["wb:Acme Coating:main"]["country"] == "United States"
+	assert "wb:Acme Coating - Utica:bill" not in addrs
+
+	contacts = {c["nortek_source_key"]: c for c in out["Contact"]}
+	assert contacts["wb:Acme Coating:main"]["first_name"] == "Jane Q"
+	assert contacts["wb:Acme Coating:other1"]["email_ids"][0]["email_id"] == "bob@acme.test"
+
+	items = {i["item_code"]: i for i in out["Item"]}
+	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130"}
+	assert items["S0SW23"]["item_group"] == "Stock Color" and items["S0SW23"]["short_code"] == "W023"
+	assert items["H1ST130"]["item_group"] == "Custom Color"
+	assert items["CUSTOM"]["item_group"] == "Other" and items["CUSTOM"]["is_stock_item"] == 0
+	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
+	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20"]
+	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "ACH"}

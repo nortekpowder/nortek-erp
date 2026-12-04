@@ -49,9 +49,13 @@ def get_custom_fields():
 		"Customer": [
 			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "customer_group",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
+			{"fieldname": "preferred_ship_via", "label": "Preferred Ship Via", "fieldtype": "Data",
+			 "insert_after": "digit_id"},
 		],
 		"Contact": [
 			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "company_name",
+			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
+			{"fieldname": "nortek_source_key", "label": "Source Key", "fieldtype": "Data", "insert_after": "digit_id",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
 		],
 		"Address": [
