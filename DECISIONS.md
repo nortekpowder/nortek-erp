@@ -3,6 +3,8 @@
 Newest first. Each entry gives the date, the decision, why, and who decided it.
 
 ## 2026-12-04
+- **Backups: Frappe Cloud automatic backups plus a weekly copy to SharePoint/OneDrive** (Tom; replaces the office NAS idea, since there's no NAS). Plan: a small script on an office PC, run weekly by Task Scheduler, downloads the latest Frappe Cloud backup into the OneDrive-synced SharePoint folder.
+- **Outgoing mail via admin@nortekpowder.com** (Tom). Assumed Microsoft 365 SMTP (smtp.office365.com:587); Tom enters the password himself.
 - **Two-factor login for all users via authenticator app** (Tom). The site is on the open internet. Enforced in code on the Desk User and System Manager roles.
 - **Site defaults in code** (Claude): New York time zone, US date format, Pound as stock UOM, perpetual inventory off. The dev site's wizard had set Adak time zone, Nos and perpetual inventory on.
 - **Platform: ERPNext v16 on Frappe Cloud** (Tom). Tom moved off the earlier Odoo options. v16 is the current stable line (v16.50, Oct 2026), and ERPNext is fully open source with no Enterprise split.
@@ -16,4 +18,3 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - **No WorldShip integration for now** (Tom). They use WorldShip but don't import into it. Tracking is entered by hand.
 - **Box labels stay in BarTender** (Tom). ERPNext provides a data export for BarTender to read.
 - **Archived Digit customers come over as active; no quotes; Digit price lists aren't migrated** (Tom).
-- **Outgoing mail through Nortek's own mail server; weekly backup copy to the office NAS** (Tom).

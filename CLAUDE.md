@@ -24,7 +24,7 @@ The work is standard ERPNext configuration plus one thin custom Frappe app, `nor
   - `nortek_shipping`: tracking-number rule, BOL print format and versions, Shipped Today report.
   - `nortek_migration`: Shipment Log doctype and `digit_id` fields used by the migration.
 - `tools/migration/`: scripts that run outside the app (Digit GraphQL extract, workbook import, reconciliation). They're idempotent and keyed on Digit IDs and SO numbers.
-- `tools/backup/`: weekly backup download to the office NAS, plus restore steps.
+- `tools/backup/`: weekly download of the Frappe Cloud backup into Nortek's SharePoint/OneDrive, plus restore steps.
 
 ## Conventions
 - Units are pounds (lb) everywhere. Item code = product code (e.g. `S0SW23`). No item variants.
