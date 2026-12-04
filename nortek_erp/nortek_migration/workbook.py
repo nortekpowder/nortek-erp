@@ -54,6 +54,27 @@ def norm_zip(z, country):
 	return z
 
 
+PHONE_OK = re.compile(r"^\+?[\d\s().-]{7,}$")
+
+
+def clean_phone(raw):
+	"""Return (phone ERPNext will accept or "", leftover text). '516-442-3340 x 102' -> ('516-442-3340', 'x 102')."""
+	raw = s(raw)
+	# Frappe's phone check allows digits and + - ( ) . space, at most 20 characters.
+	if not raw or (PHONE_OK.match(raw) and len(raw) <= 20):
+		return raw, ""
+	m = re.match(r"^\+?[\d\s().-]{7,}", raw)
+	if m and len(m.group(0).strip(" .-")) <= 20:
+		return m.group(0).strip(" .-"), raw[m.end():].strip()
+	return "", raw
+
+
+def clean_website(raw):
+	"""Drop tracking query strings; ERPNext's website field holds 140 characters."""
+	url = s(raw).split("?")[0]
+	return url if len(url) <= 140 else ""
+
+
 def split_name(full):
 	parts = full.split()
 	if len(parts) <= 1:
@@ -119,7 +140,7 @@ def build(path):
 			customers[name] = {
 				"customer_name": name, "customer_type": "Company", "customer_group": CUSTOMER_GROUP,
 				"territory": TERRITORY, "disabled": 0,
-				"payment_terms": term_name, "website": s(r[20]) or None,
+				"payment_terms": term_name, "website": clean_website(r[20]) or None,
 				"preferred_ship_via": s(r[18]) or None,
 				"sales_team": [{"sales_person": rep, "allocated_percentage": 100}] if rep else [],
 			}
@@ -185,6 +206,10 @@ def build(path):
 				notes_extra[owner].append("Other contacts: " + "; ".join(leftover))
 				report["other_contacts_to_notes"].append({"customer": name, "text": "; ".join(leftover)})
 		for key, full, email, phone, title in people:
+			phone, phone_note = clean_phone(phone)
+			if phone_note:
+				notes_extra[owner].append(f"Phone note for {full}: {phone_note}")
+				report["phone_notes"].append({"customer": name, "text": phone_note})
 			first, last = split_name(full)
 			c = {"nortek_source_key": f"wb:{name}:{key}", "first_name": first[:140], "last_name": last or None,
 				"designation": title or None, "is_primary_contact": int(key == "main" and not parent),
