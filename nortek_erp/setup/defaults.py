@@ -23,15 +23,12 @@ def apply():
 
 
 def _set_single(doctype, values):
-	doc = frappe.get_single(doctype)
-	changed = False
+	# Direct writes: a fresh site (before the setup wizard) fails full validation
+	# on System Settings (language is mandatory), and these values need none.
 	for field, value in values.items():
-		if doc.get(field) != value:
-			doc.set(field, value)
-			changed = True
-	if changed:
-		doc.flags.ignore_permissions = True
-		doc.save()
+		if frappe.db.get_single_value(doctype, field) != value:
+			frappe.db.set_single_value(doctype, field, value)
+	frappe.clear_cache(doctype=doctype)
 
 
 def _system_settings():
