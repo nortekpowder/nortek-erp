@@ -43,6 +43,11 @@ class TestWorkbookImport(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		install.after_migrate()
+		# The CI site skips the setup wizard, which is what normally creates the default address template.
+		if not frappe.db.exists("Address Template", {"is_default": 1}):
+			frappe.get_doc({"doctype": "Address Template", "country": "United States", "is_default": 1,
+				"template": "{{ address_line1 }}<br>{{ city }}, {{ state }} {{ pincode }}"}).insert(
+				ignore_permissions=True)
 
 	def test_import_is_idempotent(self):
 		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test.xlsx", "content": _workbook_bytes(),
