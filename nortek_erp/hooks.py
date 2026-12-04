@@ -14,7 +14,11 @@ fixtures = [
     {"dt": "Property Setter", "filters": [["module", "like", "Nortek%"]]},
 ]
 
-after_install = "nortek_erp.setup.defaults.apply"
-after_migrate = "nortek_erp.setup.defaults.apply"
+after_install = "nortek_erp.setup.install.after_migrate"
+after_migrate = "nortek_erp.setup.install.after_migrate"
 
-# doc_events, scheduler_events and override hooks are added in later phases.
+doc_events = {
+	"Item": {"validate": "nortek_erp.nortek_product.item_hooks.set_code_fields"},
+}
+
+# scheduler_events and overrides are added in later phases.
