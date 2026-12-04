@@ -19,7 +19,7 @@ The workbook was uploaded once (Files > + Add File, private), then `nortek_erp.n
 4. Open item group **Other**. It lists the 106 codes that don't follow the pattern (CUSTOM, BLENDING FEE, suffix codes like `-N`, and so on). These are for you to re-group or disable.
 
 ## 3. Customers
-1. Open the **Customer** list. Expect 1,522 customers, all enabled. The 529 archived ones came over active, as you asked.
+1. Open the **Customer** list. Expect 1,521 customers (1,520 until PR 3 lands), all enabled. The archived ones came over active, as you asked.
 2. Open **4-M Precision Stamping, Inc.** Expect the address, the contact Al Morin with phone and email, and the sales rep if one was set.
 3. Open a customer that had a bill-to with no city (for example **A & E Powder Coating**). The PO Box line is in the customer's details/notes rather than a half-filled address.
 4. Payment terms: open **Payment Terms Template**. Expect Net 15, Net 30, Net 45, Due on Receipt, Payment in Advance and ACH.
