@@ -38,7 +38,7 @@ jobs:
       - name: Migration tool tests (no Frappe)
         run: |
           pip install openpyxl pytest
-          python -m pytest -q tools/migration/workbook
+          python -m pytest -q tools/migration/workbook && python -m pytest -q tools/migration/digit
 
       - uses: actions/setup-node@v4
         with:
