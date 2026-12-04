@@ -49,6 +49,8 @@ class TestWorkbookImport(IntegrationTestCase):
 			"is_private": 1}).insert(ignore_permissions=True)
 		first = api.run_workbook_import(f.name)
 		self.assertEqual(first["state"], "done", first.get("error"))
+		for res in first["results"]:
+			self.assertEqual(res["errors"], 0, res)
 		second = api.run_workbook_import(f.name)
 		self.assertEqual(second["state"], "done", second.get("error"))
 
