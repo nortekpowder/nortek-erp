@@ -10,6 +10,7 @@ class TestNortekDefaults(IntegrationTestCase):
 		defaults.apply()
 		self.assertEqual(frappe.db.get_single_value("System Settings", "time_zone"), defaults.TIME_ZONE)
 		self.assertEqual(frappe.db.get_single_value("Stock Settings", "stock_uom"), defaults.STOCK_UOM)
+		self.assertEqual(frappe.db.get_single_value("Stock Settings", "enable_serial_and_batch_no_for_item"), 1)
 		self.assertTrue(frappe.db.exists("UOM", defaults.STOCK_UOM))
 
 	def test_perpetual_inventory_off_without_stock(self):
