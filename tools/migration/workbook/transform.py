@@ -30,7 +30,7 @@ TERMS = {"net 30": ("Net 30", 30), "net 45": ("Net 45", 45), "net 15": ("Net 15"
 	"payment in advance": ("Payment in Advance", 0), "ach": ("ACH", 0)}
 
 SALES_PARENT = "Sales Team"
-CUSTOMER_GROUP = "All Customer Groups"
+CUSTOMER_GROUP = "Commercial"  # leaf group from the setup wizard; group nodes can't be assigned
 TERRITORY = "All Territories"
 EMAIL_RE = re.compile(r"[\w.+'-]+@[\w-]+(\.[\w-]+)+")
 
