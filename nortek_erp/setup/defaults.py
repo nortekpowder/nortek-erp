@@ -51,7 +51,8 @@ def _stock_uom():
 		frappe.get_doc({"doctype": "UOM", "uom_name": STOCK_UOM, "must_be_whole_number": 0}).insert(
 			ignore_permissions=True
 		)
-	_set_single("Stock Settings", {"stock_uom": STOCK_UOM})
+	# Lots (SD26106D...) are ERPNext Batches, which need batch tracking switched on.
+	_set_single("Stock Settings", {"stock_uom": STOCK_UOM, "enable_serial_and_batch_no_for_item": 1})
 
 
 def _companies():

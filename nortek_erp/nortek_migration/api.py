@@ -13,13 +13,73 @@ ALLOWED = {"Customer", "Contact", "Address", "Item", "Warehouse", "Sales Person"
 	"Supplier", "UOM", "Item Group"}
 
 
+PROD_SITE = "nortekpowder.v.frappe.cloud"
+STATUS_KEY = "nortek_workbook_import"
+# Load order matters: terms and reps before customers, customers before addresses and contacts.
+WORKBOOK_ORDER = [("Payment Terms Template", "template_name"), ("Sales Person", "sales_person_name"),
+	("Customer", "customer_name"), ("Address", "nortek_source_key"), ("Contact", "nortek_source_key"),
+	("Item", "item_code")]
+
+
 @frappe.whitelist(methods=["POST"])
 def upsert_batch(doctype, records, key_field="name"):
 	frappe.only_for("System Manager")
-	if doctype not in ALLOWED:
-		frappe.throw(f"Upsert not allowed for {doctype}")
 	if isinstance(records, str):
 		records = json.loads(records)
+	return upsert(doctype, records, key_field)
+
+
+@frappe.whitelist(methods=["POST"])
+def import_workbook(file_name, prod_go_ahead=None, prod_go_ahead_confirm=None):
+	"""Load master data from an uploaded copy of the Sales Order workbook (a File record).
+
+	Runs in the background; poll import_status. On prod it refuses unless the site name is typed twice,
+	which is only done with Tom's explicit go-ahead.
+	"""
+	frappe.only_for("System Manager")
+	if frappe.local.site == PROD_SITE and not (prod_go_ahead == prod_go_ahead_confirm == PROD_SITE):
+		frappe.throw("Refusing to import into prod without Tom's go-ahead (site name typed twice).")
+	frappe.get_doc("File", file_name)  # must exist
+	frappe.cache.set_value(STATUS_KEY, {"state": "queued", "file": file_name})
+	frappe.enqueue(run_workbook_import, queue="long", timeout=3600, file_name=file_name, user=frappe.session.user)
+	return {"state": "queued"}
+
+
+@frappe.whitelist()
+def import_status():
+	frappe.only_for("System Manager")
+	return frappe.cache.get_value(STATUS_KEY)
+
+
+def run_workbook_import(file_name, user=None):
+	from nortek_erp.nortek_migration.workbook import build
+
+	status = {"state": "running", "file": file_name, "results": []}
+	frappe.cache.set_value(STATUS_KEY, status)
+	try:
+		path = frappe.get_doc("File", file_name).get_full_path()
+		out, report = build(path)
+		status["report"] = {k: (v if k == "counts" else len(v)) for k, v in report.items()}
+		for doctype, key in WORKBOOK_ORDER:
+			# Drop empty values so a re-run never blanks a field someone filled in by hand.
+			records = [{k: v for k, v in r.items() if v not in (None, "", [])} for r in out[doctype]]
+			res = upsert(doctype, records, key)
+			res["errors_sample"] = res["errors"][:20]
+			res["errors"] = len(res["errors"])
+			status["results"].append({"doctype": doctype, **res})
+			frappe.cache.set_value(STATUS_KEY, status)
+		status["state"] = "done"
+	except Exception:
+		status["state"] = "failed"
+		status["error"] = frappe.get_traceback()[-2000:]
+		frappe.log_error(title="Nortek workbook import")
+	frappe.cache.set_value(STATUS_KEY, status)
+	return status
+
+
+def upsert(doctype, records, key_field="name"):
+	if doctype not in ALLOWED:
+		frappe.throw(f"Upsert not allowed for {doctype}")
 
 	result = {"created": 0, "updated": 0, "unchanged": 0, "errors": []}
 	for rec in records:

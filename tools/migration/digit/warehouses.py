@@ -11,6 +11,9 @@ import sys
 
 ROOT = "All Warehouses"
 OTHER = "Other Locations"
+# Frappe rejects names starting with "New Warehouse", and MariaDB names are case-insensitive, so an area
+# can't share a name with a bin ("Shipping Desk" vs the SHIPPING DESK bin).
+AREA_NAMES = {"New Warehouse": "Raw Materials (New Warehouse)", "Shipping Desk": "Shipping Area"}
 
 
 COMPANY = "Nortek Powder Coating LLC"
@@ -25,6 +28,7 @@ def build(nodes, abbr="NPCL", company=COMPANY):
 		area = (n.get("description") or "").split(" / ")[0].strip().title() or OTHER
 		if area.upper() == code.upper():
 			area = OTHER
+		area = AREA_NAMES.get(area, area)
 		groups.setdefault(area, {"name": f"{area} - {abbr}", "warehouse_name": area, "is_group": 1, "company": company,
 			"parent_warehouse": f"{ROOT} - {abbr}"})
 		bins.append({"name": f"{code} - {abbr}", "warehouse_name": code, "is_group": 0, "company": company,

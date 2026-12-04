@@ -1,0 +1,67 @@
+import io
+
+import frappe
+import openpyxl
+from frappe.tests import IntegrationTestCase
+
+from nortek_erp.nortek_migration import api
+from nortek_erp.setup import install
+
+CUST_HDR = ["Customer Name", "Status", "Ship-To Street", "Ship City", "Ship State", "Ship ZIP", "Ship Country",
+	"Bill-To Street", "Bill City", "Bill State", "Bill ZIP", "Bill Country", "Main Contact", "Title", "Phone",
+	"Email", "Other Contacts", "Payment Terms", "Preferred Ship Via", "Sales Rep", "Website", "Notes"]
+
+
+def _sheet(wb, name, header, rows):
+	ws = wb.create_sheet(name)
+	ws.append([name])
+	ws.append(["help"])
+	ws.append(header)
+	for r in rows:
+		ws.append(r)
+
+
+def _workbook_bytes():
+	wb = openpyxl.Workbook()
+	wb.remove(wb.active)
+	_sheet(wb, "Customers", CUST_HDR, [
+		["WB Test Coating", "Archived", "1 Main St", "Rome", "NY", "3440", "US", None, None, None, None, None,
+		 "Jane Doe", None, "315-555-0100", "jane@wbtest.test", None, "Net 30", "UPS/COLLECT", "WB Test Rep", None,
+		 None]])
+	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [["S0SW9901", "W991", "WB White"]])
+	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [])
+	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [])
+	_sheet(wb, "Sales Orders", ["Date", "SO #", "Customer", "PO", "Product Code", "Desc"], [])
+	_sheet(wb, "Shipments", ["Ship Date", "SO #", "Customer", "Product Code", "Description"], [])
+	buf = io.BytesIO()
+	wb.save(buf)
+	return buf.getvalue()
+
+
+class TestWorkbookImport(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		install.after_migrate()
+
+	def test_import_is_idempotent(self):
+		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test.xlsx", "content": _workbook_bytes(),
+			"is_private": 1}).insert(ignore_permissions=True)
+		first = api.run_workbook_import(f.name)
+		self.assertEqual(first["state"], "done", first.get("error"))
+		second = api.run_workbook_import(f.name)
+		self.assertEqual(second["state"], "done", second.get("error"))
+
+		self.assertEqual(frappe.db.count("Customer", {"customer_name": "WB Test Coating"}), 1)
+		cust = frappe.get_doc("Customer", {"customer_name": "WB Test Coating"})
+		self.assertEqual(cust.payment_terms, "Net 30")
+		self.assertEqual(cust.preferred_ship_via, "UPS/COLLECT")
+		self.assertEqual(cust.disabled, 0)
+		self.assertEqual(frappe.db.get_value("Address", {"nortek_source_key": "wb:WB Test Coating:ship"}, "pincode"),
+			"03440")
+		self.assertTrue(frappe.db.exists("Contact", {"nortek_source_key": "wb:WB Test Coating:main"}))
+		item = frappe.get_doc("Item", "S0SW9901")
+		self.assertEqual((item.chemistry, item.short_code, item.has_batch_no), ("Super Durable", "W991", 1))
+		for res in second["results"]:
+			self.assertEqual(res["errors"], 0, res)
+			self.assertEqual(res["created"], 0, res)
