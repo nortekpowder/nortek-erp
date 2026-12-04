@@ -3,6 +3,9 @@
 **Site:** https://nortek-dev.frappe.cloud (dev only; prod is untouched).
 **Time:** about 10 minutes.
 
+## 0. How the data got there (done on dev)
+The workbook was uploaded once (Files > + Add File, private), then `nortek_erp.nortek_migration.api.import_workbook` ran with that File's name; `import_status` shows progress. Re-running updates in place. Warehouses come from the 106 Digit bins (read-only).
+
 ## 1. Product codes fill themselves in
 1. Go to **Item > + Add Item**. Type `S0SW999` as the Item Code, give it any name, pick item group **Stock Color**, and save.
 2. Expect the Product Code section to show: Chemistry *Super Durable*, Gloss *5* (min 2, max 8), Surface *Smooth*, Color Family *White*, Match Number *999*, and **Code Follows Pattern** ticked.
@@ -22,7 +25,7 @@
 4. Payment terms: open **Payment Terms Template**. Expect Net 15, Net 30, Net 45, Due on Receipt, Payment in Advance and ACH.
 
 ## 4. Warehouses
-1. Open **Warehouse > Tree view**. Expect the Digit areas (Main Warehouse, Back Warehouse, Break Room, and so on) with the 106 Digit bins under them.
+1. Open **Warehouse > Tree view**. Expect the Digit areas (Main Warehouse, Back Warehouse, Break Room, Shipping Area, Raw Materials (New Warehouse), and so on) with the 106 Digit bins under them.
 
 ## 5. Settings from Phase 0
 1. **System Settings:** time zone America/New_York, two-factor login on (authenticator app).
