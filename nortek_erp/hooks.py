@@ -14,4 +14,7 @@ fixtures = [
     {"dt": "Property Setter", "filters": [["module", "like", "Nortek%"]]},
 ]
 
+after_install = "nortek_erp.setup.defaults.apply"
+after_migrate = "nortek_erp.setup.defaults.apply"
+
 # doc_events, scheduler_events and override hooks are added in later phases.
