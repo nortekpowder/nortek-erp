@@ -9,10 +9,14 @@ import frappe
 TIME_ZONE = "America/New_York"
 DATE_FORMAT = "mm-dd-yyyy"
 STOCK_UOM = "Pound"
+OTP_ISSUER = "Nortek ERP"
+# Users get two-factor when any of their roles has it on (Frappe rule).
+TWO_FACTOR_ROLES = ("Desk User", "System Manager")
 
 
 def apply():
 	_system_settings()
+	_two_factor()
 	_stock_uom()
 	_companies()
 	frappe.db.commit()
@@ -32,6 +36,17 @@ def _set_single(doctype, values):
 
 def _system_settings():
 	_set_single("System Settings", {"time_zone": TIME_ZONE, "date_format": DATE_FORMAT})
+
+
+def _two_factor():
+	# Tom, 2026-12-04: two-factor login for everyone, via an authenticator app.
+	_set_single(
+		"System Settings",
+		{"enable_two_factor_auth": 1, "two_factor_method": "OTP App", "otp_issuer_name": OTP_ISSUER},
+	)
+	for role in TWO_FACTOR_ROLES:
+		if frappe.db.exists("Role", role) and not frappe.db.get_value("Role", role, "two_factor_auth"):
+			frappe.db.set_value("Role", role, "two_factor_auth", 1)
 
 
 def _stock_uom():

@@ -3,6 +3,8 @@
 Newest first. Each entry gives the date, the decision, why, and who decided it.
 
 ## 2026-12-04
+- **Two-factor login for all users via authenticator app** (Tom). The site is on the open internet. Enforced in code on the Desk User and System Manager roles.
+- **Site defaults in code** (Claude): New York time zone, US date format, Pound as stock UOM, perpetual inventory off. The dev site's wizard had set Adak time zone, Nos and perpetual inventory on.
 - **Platform: ERPNext v16 on Frappe Cloud** (Tom). Tom moved off the earlier Odoo options. v16 is the current stable line (v16.50, Oct 2026), and ERPNext is fully open source with no Enterprise split.
 - **One Frappe app, `nortek_erp`, with a module per concern** (Claude, in the plan). This follows Frappe convention. Separate apps would multiply deploy steps on Frappe Cloud for no gain.
 - **Repo in Tom's personal GitHub account** (Tom).

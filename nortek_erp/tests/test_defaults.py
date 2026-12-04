@@ -17,3 +17,11 @@ class TestNortekDefaults(IntegrationTestCase):
 		for name in frappe.get_all("Company", pluck="name"):
 			if not frappe.db.exists("Stock Ledger Entry", {"company": name}):
 				self.assertFalse(frappe.db.get_value("Company", name, "enable_perpetual_inventory"))
+
+	def test_two_factor_enabled(self):
+		defaults.apply()
+		self.assertEqual(frappe.db.get_single_value("System Settings", "enable_two_factor_auth"), 1)
+		self.assertEqual(frappe.db.get_single_value("System Settings", "two_factor_method"), "OTP App")
+		for role in defaults.TWO_FACTOR_ROLES:
+			if frappe.db.exists("Role", role):
+				self.assertEqual(frappe.db.get_value("Role", role, "two_factor_auth"), 1)
