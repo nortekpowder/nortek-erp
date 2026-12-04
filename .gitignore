@@ -1,0 +1,12 @@
+.env
+*.pyc
+__pycache__/
+*.egg-info/
+node_modules/
+dist/
+tools/migration/**/data/
+tools/migration/**/out/
+*.xlsx
+*.sql
+*.sql.gz
+*.tar

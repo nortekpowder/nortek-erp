@@ -1,0 +1,17 @@
+# Decisions log
+
+Newest first. Each entry gives the date, the decision, why, and who decided it.
+
+## 2026-12-04
+- **Platform: ERPNext v16 on Frappe Cloud** (Tom). Tom moved off the earlier Odoo options. v16 is the current stable line (v16.50, Oct 2026), and ERPNext is fully open source with no Enterprise split.
+- **One Frappe app, `nortek_erp`, with a module per concern** (Claude, in the plan). This follows Frappe convention. Separate apps would multiply deploy steps on Frappe Cloud for no gain.
+- **Repo in Tom's personal GitHub account** (Tom).
+- **Everyone sees pricing** (Tom). No pricing roles or permission-level work. Roles still separate edit rights; maintenance is read-only.
+- **No card fee, invoicing or sales tax in ERPNext** (Tom). QuickBooks handles them. A minimal chart of accounts is loaded only because ERPNext requires one, and perpetual inventory is off.
+- **No BOM components; Batch Ticket instead of Work Orders** (Tom: no components. Claude: Batch Ticket). ERPNext Work Orders require a BOM, and fake BOMs across 2,000+ codes would be clutter. The Batch Ticket tracks department start/stop and weight, and completing it receives the lot.
+- **Historical orders submitted and Closed, shipments in a Shipment Log doctype** (Claude, in the plan). Importing past Delivery Notes would drain stock and post ledger entries.
+- **Migration sources: Digit plus the workbook** (Claude, from the workbook contents). Digit stopped being used around late Nov 2026. The workbook holds orders entered after that (SO2586 onward), the 2026 shipment log with tracking, and current lot inventory. Orders are matched across the two by SO number.
+- **No WorldShip integration for now** (Tom). They use WorldShip but don't import into it. Tracking is entered by hand.
+- **Box labels stay in BarTender** (Tom). ERPNext provides a data export for BarTender to read.
+- **Archived Digit customers come over as active; no quotes; Digit price lists aren't migrated** (Tom).
+- **Outgoing mail through Nortek's own mail server; weekly backup copy to the office NAS** (Tom).
