@@ -8,7 +8,7 @@ import frappe
 
 TIME_ZONE = "America/New_York"
 DATE_FORMAT = "mm-dd-yyyy"
-STOCK_UOM = "Pound"
+STOCK_UOM = "lbs"  # Tom (Dec 7): show "lbs", not "Pound"
 OTP_ISSUER = "Nortek ERP"
 # Users get two-factor when any of their roles has it on (Frappe rule).
 TWO_FACTOR_ROLES = ("Desk User", "System Manager")
@@ -48,9 +48,14 @@ def _two_factor():
 
 def _stock_uom():
 	if not frappe.db.exists("UOM", STOCK_UOM):
-		frappe.get_doc({"doctype": "UOM", "uom_name": STOCK_UOM, "must_be_whole_number": 0}).insert(
-			ignore_permissions=True
-		)
+		if frappe.db.exists("UOM", "Pound"):
+			# Rename rather than add, so items and conversions already on "Pound" follow along.
+			frappe.rename_doc("UOM", "Pound", STOCK_UOM, force=True, show_alert=False)
+			frappe.db.set_value("UOM", STOCK_UOM, "uom_name", STOCK_UOM)
+		else:
+			frappe.get_doc({"doctype": "UOM", "uom_name": STOCK_UOM, "must_be_whole_number": 0}).insert(
+				ignore_permissions=True
+			)
 	# Lots (SD26106D...) are ERPNext Batches, which need batch tracking switched on.
 	_set_single("Stock Settings", {"stock_uom": STOCK_UOM, "enable_serial_and_batch_no_for_item": 1})
 

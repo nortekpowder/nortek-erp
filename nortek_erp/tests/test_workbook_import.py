@@ -72,3 +72,28 @@ class TestWorkbookImport(IntegrationTestCase):
 		for res in second["results"]:
 			self.assertEqual(res["errors"], 0, res)
 			self.assertEqual(res["created"], 0, res)
+
+	def test_deleted_payment_terms_stay_deleted(self):
+		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test-terms.xlsx", "content": _workbook_bytes(),
+			"is_private": 1}).insert(ignore_permissions=True)
+		api.run_workbook_import(f.name)
+		frappe.db.set_value("Customer", {"customer_name": "WB Test Coating"}, "payment_terms", None)
+		# Keep one other template so the site isn't empty (an empty site gets the seed set again).
+		if not frappe.db.exists("Payment Terms Template", "Net 99 Test"):
+			frappe.get_doc({"doctype": "Payment Terms Template", "template_name": "Net 99 Test", "terms": [
+				{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 99}]}
+			).insert(ignore_permissions=True)
+		frappe.delete_doc("Payment Terms Template", "Net 30", force=True)
+		try:
+			res = api.run_workbook_import(f.name)
+			self.assertEqual(res["state"], "done", res.get("error"))
+			self.assertFalse(frappe.db.exists("Payment Terms Template", "Net 30"))
+			cust = frappe.get_doc("Customer", {"customer_name": "WB Test Coating"})
+			self.assertFalse(cust.payment_terms)
+			self.assertIn("Payment terms in workbook: Net 30", cust.customer_details)
+		finally:
+			if not frappe.db.exists("Payment Terms Template", "Net 30"):
+				frappe.get_doc({"doctype": "Payment Terms Template", "template_name": "Net 30", "terms": [
+					{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 30}]}
+				).insert(ignore_permissions=True)
+			frappe.db.commit()

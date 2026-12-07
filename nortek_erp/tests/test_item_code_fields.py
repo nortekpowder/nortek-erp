@@ -15,7 +15,7 @@ class TestItemCodeFields(IntegrationTestCase):
 			frappe.delete_doc("Item", code, force=True)
 		return frappe.get_doc(
 			{"doctype": "Item", "item_code": code, "item_name": code, "item_group": "Stock Color",
-			 "stock_uom": "Pound", "is_stock_item": 1}
+			 "stock_uom": "lbs", "is_stock_item": 1}
 		).insert()
 
 	def test_parsed_on_save(self):

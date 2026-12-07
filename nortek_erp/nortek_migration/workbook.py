@@ -21,11 +21,12 @@ from nortek_erp.nortek_product.code_parser import parse
 COUNTRIES = {"US": "United States", "CA": "Canada", "AE": "United Arab Emirates", "GB": "United Kingdom",
 	"PH": "Philippines", "CN": "China"}
 
-# Workbook spellings -> one template each. ACH is a payment method, not a term, so it keeps its own
-# template rather than being guessed into Net 30 or Due on Receipt.
+# Workbook spellings -> template. Tom (Dec 7) dropped "Payment in Advance" and "ACH": those customers
+# get no terms and the workbook value goes in their notes. Templates are managed in the UI after the
+# first load; the import only links to templates that exist on the site.
 TERMS = {"net 30": ("Net 30", 30), "net 45": ("Net 45", 45), "net 15": ("Net 15", 15),
-	"payment on receipt": ("Due on Receipt", 0), "due on receipt": ("Due on Receipt", 0),
-	"payment in advance": ("Payment in Advance", 0), "ach": ("ACH", 0)}
+	"payment on receipt": ("Due on Receipt", 0), "due on receipt": ("Due on Receipt", 0)}
+STOCK_UOM = "lbs"  # must match nortek_erp.setup.defaults.STOCK_UOM (checked by a test)
 
 SALES_PARENT = "Sales Team"
 CUSTOMER_GROUP = "Commercial"  # leaf group from the setup wizard; group nodes can't be assigned
@@ -133,7 +134,8 @@ def build(path):
 					term_name = t[0]
 					terms_seen[t[0]] = t[1]
 				else:
-					report["unknown_payment_terms"].append({"customer": name, "value": term})
+					notes_extra[name].append(f"Payment terms in workbook: {term}")
+					report["payment_terms_to_notes"].append({"customer": name, "value": term})
 			rep = s(r[19])
 			if rep:
 				reps_seen.add(rep)
@@ -270,7 +272,7 @@ def build(path):
 			report["mixed_inventory_types"].append({"code": code, "types": sorted(types)})
 		out["Item"].append({
 			"item_code": code, "item_name": desc[:140], "description": desc, "item_group": group,
-			"stock_uom": "Pound", "is_stock_item": int(physical), "has_batch_no": int(physical),
+			"stock_uom": STOCK_UOM, "is_stock_item": int(physical), "has_batch_no": int(physical),
 			"include_item_in_manufacturing": 0, "short_code": short or None,
 			"nortek_product_type": ptype[next(iter(types))] if len(types) == 1 else None,
 		})

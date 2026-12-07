@@ -18,3 +18,10 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - **No WorldShip integration for now** (Tom). They use WorldShip but don't import into it. Tracking is entered by hand.
 - **Box labels stay in BarTender** (Tom). ERPNext provides a data export for BarTender to read.
 - **Archived Digit customers come over as active; no quotes; Digit price lists aren't migrated** (Tom).
+- **Phase 1 feedback, Dec 7** (Tom):
+  - Item list shows Item Code first, then Item Name.
+  - The UOM is called "lbs" (renamed from ERPNext's "Pound").
+  - "Payment in Advance" and "ACH" aren't payment terms. Those customers get no terms, and the workbook value goes in their notes.
+  - Payment terms are managed in the UI. The import only seeds templates on an empty site and never recreates one that was deleted.
+  - Digit's loose locations (FLOOR, LAB, Production, and so on) sit under Main Warehouse, not a separate "Other Locations" group.
+- **"Customer - Location" rows stay separate customers** for now. The migration plan loads all 1,522 workbook rows, and order history refers to them by those names. This is pending Tom's answer.
