@@ -60,6 +60,7 @@ def run_workbook_import(file_name, user=None):
 		path = frappe.get_doc("File", file_name).get_full_path()
 		out, report = build(path)
 		status["report"] = {k: (v if k == "counts" else len(v)) for k, v in report.items()}
+		_respect_payment_terms(out)
 		for doctype, key in WORKBOOK_ORDER:
 			# Drop empty values so a re-run never blanks a field someone filled in by hand.
 			records = [{k: v for k, v in r.items() if v not in (None, "", [])} for r in out[doctype]]
@@ -75,6 +76,22 @@ def run_workbook_import(file_name, user=None):
 		frappe.log_error(title="Nortek workbook import")
 	frappe.cache.set_value(STATUS_KEY, status)
 	return status
+
+
+def _respect_payment_terms(out):
+	"""Payment terms are managed in the UI: templates are only seeded on a site that has none, and a
+	customer whose workbook terms no longer exist on the site keeps the value as a note instead."""
+	existing = set(frappe.get_all("Payment Terms Template", pluck="name"))
+	if existing:
+		out["Payment Terms Template"] = []
+	else:
+		existing = {t["template_name"] for t in out["Payment Terms Template"]}
+	for c in out["Customer"]:
+		term = c.get("payment_terms")
+		if term and term not in existing:
+			c["payment_terms"] = None
+			note = f"Payment terms in workbook: {term}"
+			c["customer_details"] = "\n".join(filter(None, [c.get("customer_details"), note]))
 
 
 def upsert(doctype, records, key_field="name"):

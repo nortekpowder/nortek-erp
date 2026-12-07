@@ -26,3 +26,20 @@ class TestNortekDefaults(IntegrationTestCase):
 		for role in defaults.TWO_FACTOR_ROLES:
 			if frappe.db.exists("Role", role):
 				self.assertEqual(frappe.db.get_value("Role", role, "two_factor_auth"), 1)
+
+
+class TestNortekLayout(IntegrationTestCase):
+	def test_item_list_shows_code_then_name(self):
+		from nortek_erp.setup import install
+
+		install.after_migrate()
+		frappe.clear_cache(doctype="Item")
+		meta = frappe.get_meta("Item")
+		self.assertEqual(meta.title_field, "item_code")
+		self.assertTrue(meta.get_field("item_name").in_list_view)
+
+	def test_workbook_uses_site_uom(self):
+		from nortek_erp.nortek_migration import workbook
+
+		self.assertEqual(workbook.STOCK_UOM, defaults.STOCK_UOM)
+		self.assertTrue(frappe.db.exists("UOM", "lbs"))

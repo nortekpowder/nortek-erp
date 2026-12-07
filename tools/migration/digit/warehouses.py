@@ -10,7 +10,7 @@ import json
 import sys
 
 ROOT = "All Warehouses"
-OTHER = "Other Locations"
+OTHER = "Main Warehouse"  # Tom (Dec 7): loose locations live under Main Warehouse
 # Frappe rejects names starting with "New Warehouse", and MariaDB names are case-insensitive, so an area
 # can't share a name with a bin ("Shipping Desk" vs the SHIPPING DESK bin).
 AREA_NAMES = {"New Warehouse": "Raw Materials (New Warehouse)", "Shipping Desk": "Shipping Area"}

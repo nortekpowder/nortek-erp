@@ -27,7 +27,7 @@ The work is standard ERPNext configuration plus one thin custom Frappe app, `nor
 - `tools/backup/`: weekly download of the Frappe Cloud backup into Nortek's SharePoint/OneDrive, plus restore steps.
 
 ## Conventions
-- Units are pounds (lb) everywhere. Item code = product code (e.g. `S0SW23`). No item variants.
+- Units are pounds everywhere; the UOM is named `lbs` (Tom, Dec 7). Item code = product code (e.g. `S0SW23`). No item variants.
 - Lot (Batch) numbers keep the existing format: `SD` + YY + day of year + letter, e.g. `SD26106D`.
 - Historical orders are imported as submitted and Closed, with no Delivery Notes, so they never touch stock or the ledger.
 - Tests: `bench --site <dev-site> run-tests --app nortek_erp`. Every module gets tests for its doctypes and hooks.

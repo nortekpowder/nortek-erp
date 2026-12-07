@@ -46,7 +46,8 @@ def test_build(tmp_path):
 	assert set(cust) == {"Acme Coating", "Acme Coating - Utica"}  # location rows stay customers
 	assert cust["Acme Coating"]["disabled"] == 0  # archived comes over active
 	assert cust["Acme Coating"]["payment_terms"] == "Net 30"
-	assert cust["Acme Coating - Utica"]["payment_terms"] == "ACH"
+	assert cust["Acme Coating - Utica"]["payment_terms"] is None  # ACH dropped (Tom, Dec 7)
+	assert "Payment terms in workbook: ACH" in cust["Acme Coating - Utica"]["customer_details"]
 	assert cust["Acme Coating"]["sales_team"][0]["sales_person"] == "Tom Chea"
 	assert "call Kelly" in cust["Acme Coating"]["customer_details"]
 	assert "PO Box 9" in cust["Acme Coating - Utica"]["customer_details"]  # bill-to without city kept as a note
@@ -67,7 +68,8 @@ def test_build(tmp_path):
 	assert items["CUSTOM"]["item_group"] == "Other" and items["CUSTOM"]["is_stock_item"] == 0
 	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
 	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20"]
-	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "ACH"}
+	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30"}
+	assert items["S0SW23"]["stock_uom"] == "lbs"
 
 
 def test_clean_phone_and_website():
