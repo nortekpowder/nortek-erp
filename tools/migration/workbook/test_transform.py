@@ -27,6 +27,10 @@ def _workbook(tmp_path):
 		 "Tom Chea", None, "Good customer"],
 		["Acme Coating - Utica", "Active", "2 Side St", "Utica", "NY", "13501", "US", "PO Box 9", None, None, None,
 		 None, None, None, None, None, None, "ACH", None, None, None, None],
+		["Bolt Works", "Active", "3 Elm St", "Rome", "NY", "13440", "US", None, None, None, None, None,
+		 None, None, None, None, None, "ACH", None, None, None, None],
+		["Cog Co", "Active", "4 Oak St", "Rome", "NY", "13440", "US", None, None, None, None, None,
+		 None, None, None, None, None, "Payment in Advance", None, None, None, None],
 	])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
 		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
@@ -43,19 +47,26 @@ def _workbook(tmp_path):
 def test_build(tmp_path):
 	out, report = transform.build(_workbook(tmp_path))
 	cust = {c["customer_name"]: c for c in out["Customer"]}
-	assert set(cust) == {"Acme Coating", "Acme Coating - Utica"}  # location rows stay customers
+	assert set(cust) == {"Acme Coating", "Bolt Works", "Cog Co"}  # the location row folds into its parent (Tom, Dec 7)
 	assert cust["Acme Coating"]["disabled"] == 0  # archived comes over active
 	assert cust["Acme Coating"]["payment_terms"] == "Net 30"
-	assert cust["Acme Coating - Utica"]["payment_terms"] is None  # ACH dropped (Tom, Dec 7)
-	assert "Payment terms in workbook: ACH" in cust["Acme Coating - Utica"]["customer_details"]
 	assert cust["Acme Coating"]["sales_team"][0]["sales_person"] == "Tom Chea"
 	assert "call Kelly" in cust["Acme Coating"]["customer_details"]
-	assert "PO Box 9" in cust["Acme Coating - Utica"]["customer_details"]  # bill-to without city kept as a note
+	assert "Payment terms in workbook" not in cust["Acme Coating"]["customer_details"]
+	assert cust["Bolt Works"]["payment_terms"] == "Net 30"  # ACH -> Net 30 (Tom, Dec 7)
+	assert cust["Cog Co"]["payment_terms"] == "Due on Receipt"  # Payment in Advance -> Due on Receipt
+	assert "PO Box 9" not in cust["Acme Coating"]["customer_details"]  # the location's bill-to is dropped
 
 	addrs = {a["nortek_source_key"]: a for a in out["Address"]}
 	assert addrs["wb:Acme Coating:main"]["pincode"] == "03440"
 	assert addrs["wb:Acme Coating:main"]["country"] == "United States"
+	assert addrs["wb:Acme Coating:main"]["is_shipping_address"] == 1
+	loc = addrs["wb:Acme Coating - Utica:ship"]
+	assert loc["address_title"] == "Utica" and loc["links"] == [{"link_doctype": "Customer", "link_name": "Acme Coating"}]
+	assert (loc["is_shipping_address"], loc["is_primary_address"]) == (0, 0)
 	assert "wb:Acme Coating - Utica:bill" not in addrs
+	assert report["location_map"] == {"Acme Coating - Utica": {"parent": "Acme Coating",
+		"address_key": "wb:Acme Coating - Utica:ship"}}
 
 	contacts = {c["nortek_source_key"]: c for c in out["Contact"]}
 	assert contacts["wb:Acme Coating:main"]["first_name"] == "Jane Q"
@@ -68,7 +79,7 @@ def test_build(tmp_path):
 	assert items["CUSTOM"]["item_group"] == "Other" and items["CUSTOM"]["is_stock_item"] == 0
 	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
 	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20"]
-	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30"}
+	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "Due on Receipt"}
 	assert items["S0SW23"]["stock_uom"] == "lbs"
 
 

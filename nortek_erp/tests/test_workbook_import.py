@@ -21,13 +21,17 @@ def _sheet(wb, name, header, rows):
 		ws.append(r)
 
 
-def _workbook_bytes():
+LOCATION_ROW = ["WB Test Coating - Utica", "Active", "2 Side St", "Utica", "NY", "13501", "US", "PO Box 9", "Utica",
+	"NY", "13501", "US", "Lou Site", None, None, "lou@wbtest.test", None, "ACH", None, None, None, None]
+
+
+def _workbook_bytes(extra_rows=()):
 	wb = openpyxl.Workbook()
 	wb.remove(wb.active)
 	_sheet(wb, "Customers", CUST_HDR, [
 		["WB Test Coating", "Archived", "1 Main St", "Rome", "NY", "3440", "US", None, None, None, None, None,
 		 "Jane Doe", None, "315-555-0100", "jane@wbtest.test", None, "Net 30", "UPS/COLLECT", "WB Test Rep", None,
-		 None]])
+		 None], *extra_rows])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [["S0SW9901", "W991", "WB White"]])
 	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [])
 	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [])
@@ -97,3 +101,35 @@ class TestWorkbookImport(IntegrationTestCase):
 					{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 30}]}
 				).insert(ignore_permissions=True)
 			frappe.db.commit()
+
+	def test_location_rows_fold_into_parent(self):
+		# What an earlier load left behind: the location as its own customer, with its own bill-to and ship-to.
+		loc = "WB Test Coating - Utica"
+		if not frappe.db.exists("Customer", loc):
+			frappe.get_doc({"doctype": "Customer", "customer_name": loc, "customer_group": "Commercial",
+				"territory": "All Territories"}).insert(ignore_permissions=True)
+		for kind, line in (("bill", "PO Box 9"), ("ship", "2 Side St")):
+			if not frappe.db.exists("Address", {"nortek_source_key": f"wb:{loc}:{kind}"}):
+				frappe.get_doc({"doctype": "Address", "address_title": loc, "address_type": "Billing",
+					"address_line1": line, "city": "Utica", "country": "United States",
+					"nortek_source_key": f"wb:{loc}:{kind}",
+					"links": [{"link_doctype": "Customer", "link_name": loc}]}).insert(ignore_permissions=True)
+		frappe.db.commit()
+
+		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test-fold.xlsx",
+			"content": _workbook_bytes([LOCATION_ROW]), "is_private": 1}).insert(ignore_permissions=True)
+		for _ in range(2):  # the second run must be a no-op
+			res = api.run_workbook_import(f.name)
+			self.assertEqual(res["state"], "done", res.get("error"))
+			self.assertEqual(res["cleanup"]["kept"], [])
+
+		self.assertFalse(frappe.db.exists("Customer", loc))
+		self.assertFalse(frappe.db.exists("Address", {"nortek_source_key": f"wb:{loc}:bill"}))
+		ship = frappe.get_doc("Address", {"nortek_source_key": f"wb:{loc}:ship"})
+		self.assertEqual([(l.link_doctype, l.link_name) for l in ship.links], [("Customer", "WB Test Coating")])
+		self.assertEqual((ship.address_title, ship.is_shipping_address, ship.is_primary_address), ("Utica", 0, 0))
+		own = frappe.db.get_value("Address", {"nortek_source_key": "wb:WB Test Coating:ship"}, "is_shipping_address")
+		self.assertEqual(own, 1)
+		contact = frappe.get_doc("Contact", {"nortek_source_key": f"wb:{loc}:main"})
+		self.assertEqual([l.link_name for l in contact.links], ["WB Test Coating"])
+		self.assertEqual(frappe.db.get_value("Customer", {"customer_name": "WB Test Coating"}, "payment_terms"), "Net 30")

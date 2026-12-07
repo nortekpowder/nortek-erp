@@ -69,6 +69,7 @@ def run_workbook_import(file_name, user=None):
 			res["errors"] = len(res["errors"])
 			status["results"].append({"doctype": doctype, **res})
 			frappe.cache.set_value(STATUS_KEY, status)
+		status["cleanup"] = fold_location_customers(report)
 		status["state"] = "done"
 	except Exception:
 		status["state"] = "failed"
@@ -92,6 +93,40 @@ def _respect_payment_terms(out):
 			c["payment_terms"] = None
 			note = f"Payment terms in workbook: {term}"
 			c["customer_details"] = "\n".join(filter(None, [c.get("customer_details"), note]))
+
+
+# Notes left by earlier loads, when these terms were dropped instead of mapped (Tom, Dec 7).
+STALE_TERM_NOTES = ("Payment terms in workbook: ACH", "Payment terms in workbook: Payment in Advance")
+
+
+def fold_location_customers(report):
+	"""After the upsert has relinked location ship-tos and contacts to the parent, remove what earlier
+	loads created for "Customer - Location" rows: their bill-to addresses and the customers themselves.
+	A customer that already has transactions is kept and reported, never force-deleted. Idempotent."""
+	res = {"customers_deleted": 0, "addresses_deleted": 0, "kept": [], "notes_cleaned": 0}
+	frappe.db.commit()  # a failed delete below rolls back only its own customer
+	for row in report.get("location_map", {}):
+		for addr in frappe.get_all("Address", {"nortek_source_key": f"wb:{row}:bill"}, pluck="name"):
+			frappe.delete_doc("Address", addr, ignore_permissions=True)
+			res["addresses_deleted"] += 1
+		frappe.db.commit()
+		if not frappe.db.exists("Customer", row):
+			continue
+		try:
+			frappe.delete_doc("Customer", row, ignore_permissions=True)
+			res["customers_deleted"] += 1
+		except (frappe.LinkExistsError, frappe.ValidationError) as e:
+			frappe.db.rollback()
+			res["kept"].append({"customer": row, "reason": str(e)[:200]})
+		frappe.db.commit()
+	for name, details in frappe.get_all("Customer", {"customer_details": ["like", "%Payment terms in workbook:%"]},
+			["name", "customer_details"], as_list=True):
+		lines = [l for l in (details or "").split("\n") if l.strip() not in STALE_TERM_NOTES]
+		if len(lines) != len((details or "").split("\n")):
+			frappe.db.set_value("Customer", name, "customer_details", "\n".join(lines) or None)
+			res["notes_cleaned"] += 1
+	frappe.db.commit()
+	return res
 
 
 def upsert(doctype, records, key_field="name"):

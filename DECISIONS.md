@@ -21,7 +21,8 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - **Phase 1 feedback, Dec 7** (Tom):
   - Item list shows Item Code first, then Item Name.
   - The UOM is called "lbs" (renamed from ERPNext's "Pound").
-  - "Payment in Advance" and "ACH" aren't payment terms. Those customers get no terms, and the workbook value goes in their notes.
+  - "Payment in Advance" and "ACH" aren't payment terms of their own (see the Dec 7 sign-off below for where those customers go).
   - Payment terms are managed in the UI. The import only seeds templates on an empty site and never recreates one that was deleted.
   - Digit's loose locations (FLOOR, LAB, Production, and so on) sit under Main Warehouse, not a separate "Other Locations" group.
-- **"Customer - Location" rows stay separate customers** for now. The migration plan loads all 1,522 workbook rows, and order history refers to them by those names. This is pending Tom's answer.
+- **"Customer - Location" rows fold into the parent customer** (Tom, Dec 7). Each of the 85 rows becomes an extra ship-to address on the parent, titled with the location part of the name (for example "Utica"). The location's contacts and notes move to the parent; its bill-to, payment terms and sales rep are dropped. No customer is created for it, and the import deletes location customers left by earlier loads (one with transactions is kept and reported). History orders placed under a location row go under the parent, shipping to that address (`report["location_map"]`).
+- **Payment terms (Tom, Dec 7):** ACH customers get Net 30 and Payment in Advance customers get Due on Receipt. Neither is a template.
