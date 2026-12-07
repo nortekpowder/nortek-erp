@@ -22,7 +22,7 @@ The workbook was uploaded once (Files > + Add File, private), then `nortek_erp.n
 1. Open the **Customer** list. Expect 1,521 customers (1,520 until PR 3 lands), all enabled. The archived ones came over active, as you asked.
 2. Open **4-M Precision Stamping, Inc.** Expect the address, the contact Al Morin with phone and email, and the sales rep if one was set.
 3. Open a customer that had a bill-to with no city (for example **A & E Powder Coating**). The PO Box line is in the customer's details/notes rather than a half-filled address.
-4. Payment terms: open **Payment Terms Template**. Expect Net 15, Net 30, Net 45, Due on Receipt, Payment in Advance and ACH.
+4. Payment terms: open **Payment Terms Template**. Expect Net 15, Net 30, Net 45, Due on Receipt. ACH customers show Net 30; Payment in Advance customers show Due on Receipt.
 
 ## 4. Warehouses
 1. Open **Warehouse > Tree view**. Expect the Digit areas (Main Warehouse, Back Warehouse, Break Room, Shipping Area, Raw Materials (New Warehouse), and so on) with the 106 Digit bins under them.
@@ -33,5 +33,5 @@ The workbook was uploaded once (Files > + Add File, private), then `nortek_erp.n
 
 ## Sign-off questions
 - Are the item groups right (Stock Color = on the 2026 Stock Price tab, Custom Color = every other patterned code)?
-- Is ACH OK as its own payment term, or should those customers move to Net 30 or Due on Receipt?
-- The 85 "Customer - Location" rows are separate customers. Keep it that way, or fold them into the parent as ship-to addresses?
+- ACH customers moved to Net 30, Payment in Advance to Due on Receipt (Tom, Dec 7).
+- The 85 "Customer - Location" rows are folded into the parent as ship-to addresses (Tom, Dec 7).

@@ -21,11 +21,12 @@ from nortek_erp.nortek_product.code_parser import parse
 COUNTRIES = {"US": "United States", "CA": "Canada", "AE": "United Arab Emirates", "GB": "United Kingdom",
 	"PH": "Philippines", "CN": "China"}
 
-# Workbook spellings -> template. Tom (Dec 7) dropped "Payment in Advance" and "ACH": those customers
-# get no terms and the workbook value goes in their notes. Templates are managed in the UI after the
-# first load; the import only links to templates that exist on the site.
+# Workbook spellings -> template. Tom (Dec 7): ACH customers move to Net 30 and Payment in Advance
+# customers to Due on Receipt; neither is a template of its own. Templates are managed in the UI after
+# the first load; the import only links to templates that exist on the site.
 TERMS = {"net 30": ("Net 30", 30), "net 45": ("Net 45", 45), "net 15": ("Net 15", 15),
-	"payment on receipt": ("Due on Receipt", 0), "due on receipt": ("Due on Receipt", 0)}
+	"payment on receipt": ("Due on Receipt", 0), "due on receipt": ("Due on Receipt", 0),
+	"ach": ("Net 30", 30), "payment in advance": ("Due on Receipt", 0)}
 STOCK_UOM = "lbs"  # must match nortek_erp.setup.defaults.STOCK_UOM (checked by a test)
 
 SALES_PARENT = "Sales Team"
@@ -104,6 +105,7 @@ def build(path):
 	"""path: file path or file-like object of the .xlsx."""
 	wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
 	report = collections.defaultdict(list)
+	report["location_map"] = {}  # location row -> parent and the Address source key, for loading history
 	out = {k: [] for k in ("Payment Terms Template", "Sales Person", "Customer", "Address", "Contact", "Item")}
 
 	# ---- customers -------------------------------------------------------------
@@ -111,10 +113,12 @@ def build(path):
 	names = {s(r[0]) for r in cust_rows}
 
 	def parent_of(name):
-		# "Customer - Location" rows stay their own customers (the migration plan loads all 1,522 rows, and
-		# order history refers to them by these names). They're only listed in the report for Tom.
-		if " - " in name and name.split(" - ")[0].strip() in names - {name}:
-			report["location_rows"].append(name)
+		# "Customer - Location" rows fold into the parent customer as an extra ship-to address (Tom, Dec 7).
+		# The location's bill-to, terms and rep are dropped; its contacts and notes move to the parent.
+		if " - " in name:
+			prefix = name.split(" - ")[0].strip()
+			if prefix in names - {name}:
+				return prefix
 		return None
 
 	terms_seen, reps_seen = {}, set()
@@ -152,13 +156,14 @@ def build(path):
 				notes_extra[name].append(s(r[21]))
 		else:
 			report["location_rows_merged"].append({"row": name, "parent": parent})
+			report["location_map"][name] = {"parent": parent, "address_key": None}
 			if s(r[21]):
 				notes_extra[owner].append(f"{name}: {s(r[21])}")
 
 		# addresses
 		ship = (s(r[2]), s(r[3]), s(r[4]), norm_zip(r[5], s(r[6]) or "US"), s(r[6]) or "US")
 		bill = (s(r[7]), s(r[8]), s(r[9]), norm_zip(r[10], s(r[11]) or "US"), s(r[11]) or "US")
-		label = name
+		label = name.split(" - ", 1)[1].strip() if parent else name
 		ship_ok = bool(ship[0] and ship[1])
 		bill_ok = bool(bill[0] and bill[1])
 		same = ship_ok and bill_ok and ship == bill
@@ -169,11 +174,14 @@ def build(path):
 				report["unknown_country"].append({"customer": name, "value": a[4]})
 				return
 			address_count[owner] += 1
+			if parent:
+				report["location_map"][name]["address_key"] = f"wb:{name}:{kind}"
 			out["Address"].append({
 				"nortek_source_key": f"wb:{name}:{kind}", "address_title": label,
 				"address_type": "Shipping" if is_ship else "Billing",
 				"address_line1": a[0][:140], "city": a[1], "state": a[2] or None, "pincode": a[3] or None,
-				"country": country, "is_shipping_address": int(is_ship),
+				# Only the parent's own addresses are preferred; Frappe allows one preferred of each per customer.
+				"country": country, "is_shipping_address": int(is_ship and not parent),
 				"is_primary_address": int(is_bill and not parent),
 				"links": [{"link_doctype": "Customer", "link_name": owner}],
 			})
@@ -188,7 +196,7 @@ def build(path):
 				report["address_missing_city"].append({"customer": name, "kind": "ship"})
 			if bill_ok and not parent:
 				addr("bill", bill, False, True)
-			elif bill_ok and parent:
+			elif parent and bill[0]:
 				report["location_bill_to_dropped"].append(name)
 			elif bill[0]:
 				notes_extra[owner].append(f"Bill-to from workbook (no city): {bill[0]}")
