@@ -13,7 +13,7 @@ class TestUpsert(IntegrationTestCase):
 
 	def test_second_run_updates_not_duplicates(self):
 		rec = {"name": "UPS-TEST-1", "item_code": "UPS-TEST-1", "item_name": "Test", "item_group": "Other",
-			"stock_uom": "Pound", "is_stock_item": 0, "description": "first"}
+			"stock_uom": "lbs", "is_stock_item": 0, "description": "first"}
 		r1 = upsert_batch("Item", [rec])
 		self.assertEqual(r1["created"] + r1["unchanged"] + r1["updated"], 1, r1)
 		rec["description"] = "second"

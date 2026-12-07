@@ -78,6 +78,11 @@ class TestWorkbookImport(IntegrationTestCase):
 			"is_private": 1}).insert(ignore_permissions=True)
 		api.run_workbook_import(f.name)
 		frappe.db.set_value("Customer", {"customer_name": "WB Test Coating"}, "payment_terms", None)
+		# Keep one other template so the site isn't empty (an empty site gets the seed set again).
+		if not frappe.db.exists("Payment Terms Template", "Net 99 Test"):
+			frappe.get_doc({"doctype": "Payment Terms Template", "template_name": "Net 99 Test", "terms": [
+				{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 99}]}
+			).insert(ignore_permissions=True)
 		frappe.delete_doc("Payment Terms Template", "Net 30", force=True)
 		try:
 			res = api.run_workbook_import(f.name)
