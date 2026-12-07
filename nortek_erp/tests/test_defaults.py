@@ -37,6 +37,8 @@ class TestNortekLayout(IntegrationTestCase):
 		meta = frappe.get_meta("Item")
 		self.assertEqual(meta.title_field, "item_code")
 		self.assertTrue(meta.get_field("item_name").in_list_view)
+		self.assertTrue(meta.get_field("item_group").in_list_view)
+		self.assertLess(meta.get_field("item_name").idx, meta.get_field("item_group").idx)
 
 	def test_workbook_uses_site_uom(self):
 		from nortek_erp.nortek_migration import workbook
