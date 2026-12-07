@@ -133,3 +133,30 @@ class TestWorkbookImport(IntegrationTestCase):
 		contact = frappe.get_doc("Contact", {"nortek_source_key": f"wb:{loc}:main"})
 		self.assertEqual([l.link_name for l in contact.links], ["WB Test Coating"])
 		self.assertEqual(frappe.db.get_value("Customer", {"customer_name": "WB Test Coating"}, "payment_terms"), "Net 30")
+
+	def test_customer_family(self):
+		mw = "Mid-West Innovators, Inc."
+		divs = [[f"{mw} - {d}", "Active", f"{i} Shop Rd", "Alpena", "MI", "49707", "US", "P.O. BOX 1031", "Alpena",
+			"MI", "49707", "US", "Jessi Reed", None, None, "jessi@mwi.test", None, "Net 30", None, None, None, None]
+			for i, d in enumerate(["Husky Products", "Pike MFG. Corp"], 1)]
+		# A duplicate contact left by an earlier load, before contacts were shared across divisions.
+		dup = f"wb:{mw} - Pike MFG. Corp:main"
+		if not frappe.db.exists("Contact", {"nortek_source_key": dup}):
+			frappe.get_doc({"doctype": "Contact", "first_name": "Jessi", "last_name": "Reed",
+				"nortek_source_key": dup}).insert(ignore_permissions=True)
+			frappe.db.commit()
+		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test-family.xlsx",
+			"content": _workbook_bytes(divs), "is_private": 1}).insert(ignore_permissions=True)
+		for _ in range(2):
+			res = api.run_workbook_import(f.name)
+			self.assertEqual(res["state"], "done", res.get("error"))
+			for r in res["results"]:
+				self.assertEqual(r["errors"], 0, r)
+
+		self.assertEqual(frappe.db.get_value("Customer", {"customer_name": mw}, "customer_group"), "Mid-West Innovators")
+		self.assertEqual(frappe.db.get_value("Customer", {"customer_name": f"{mw} - Pike MFG. Corp"}, "customer_group"),
+			"Mid-West Innovators")
+		self.assertFalse(frappe.db.exists("Contact", {"nortek_source_key": dup}))
+		jessi = frappe.get_doc("Contact", {"nortek_source_key": f"wb:{mw} - Husky Products:main"})
+		self.assertEqual({l.link_name for l in jessi.links}, {mw, f"{mw} - Husky Products", f"{mw} - Pike MFG. Corp"})
+		self.assertEqual(frappe.db.get_value("Address", {"nortek_source_key": f"wb:{mw}:bill"}, "is_primary_address"), 1)

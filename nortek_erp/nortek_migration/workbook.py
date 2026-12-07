@@ -29,6 +29,14 @@ TERMS = {"net 30": ("Net 30", 30), "net 45": ("Net 45", 45), "net 15": ("Net 15"
 	"ach": ("Net 30", 30), "payment in advance": ("Due on Receipt", 0)}
 STOCK_UOM = "lbs"  # must match nortek_erp.setup.defaults.STOCK_UOM (checked by a test)
 
+# Companies with divisions (Tom, Dec 7). The Customers tab has only "Parent - Division" rows. Each division
+# stays its own customer, in a customer group named for the family, and a parent customer is added from the
+# first division's bill-to, terms, rep and ship via. A contact listed on several divisions is one contact
+# linked to all of them and the parent. Aliases are other spellings of the parent in order history.
+CUSTOMER_FAMILIES = {
+	"Mid-West Innovators, Inc.": {"group": "Mid-West Innovators", "aliases": ["Mid-West Innovators"]},
+}
+
 SALES_PARENT = "Sales Team"
 CUSTOMER_GROUP = "Commercial"  # leaf group from the setup wizard; group nodes can't be assigned
 TERRITORY = "All Territories"
@@ -106,7 +114,10 @@ def build(path):
 	wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
 	report = collections.defaultdict(list)
 	report["location_map"] = {}  # location row -> parent and the Address source key, for loading history
-	out = {k: [] for k in ("Payment Terms Template", "Sales Person", "Customer", "Address", "Contact", "Item")}
+	out = {k: [] for k in ("Payment Terms Template", "Sales Person", "Customer Group", "Customer", "Address",
+		"Contact", "Item")}
+	report["customer_aliases"] = {a: p for p, f in CUSTOMER_FAMILIES.items() for a in f["aliases"]}
+	report["dropped_contact_keys"] = []  # duplicates of a family contact left by earlier loads
 
 	# ---- customers -------------------------------------------------------------
 	cust_rows = list(rows(wb, "Customers"))
@@ -121,6 +132,13 @@ def build(path):
 				return prefix
 		return None
 
+	def family_of(name):
+		prefix = name.split(" - ")[0].strip() if " - " in name else None
+		return prefix if prefix in CUSTOMER_FAMILIES else None
+
+	family_contacts = {}  # (parent, name, email) -> contact record
+	family_rows = collections.defaultdict(list)  # parent -> division rows
+
 	terms_seen, reps_seen = {}, set()
 	customers, notes_extra = {}, collections.defaultdict(list)
 	address_count = collections.Counter()
@@ -129,6 +147,9 @@ def build(path):
 		name = s(r[0])
 		parent = parent_of(name)
 		owner = parent or name
+		family = family_of(name)
+		if family:
+			family_rows[family].append(r)
 		if not parent:
 			term = s(r[17])
 			term_name = None
@@ -144,7 +165,8 @@ def build(path):
 			if rep:
 				reps_seen.add(rep)
 			customers[name] = {
-				"customer_name": name, "customer_type": "Company", "customer_group": CUSTOMER_GROUP,
+				"customer_name": name, "customer_type": "Company",
+				"customer_group": CUSTOMER_FAMILIES[family]["group"] if family else CUSTOMER_GROUP,
 				"territory": TERRITORY, "disabled": 0,
 				"payment_terms": term_name, "website": clean_website(r[20]) or None,
 				"preferred_ship_via": s(r[18]) or None,
@@ -220,6 +242,11 @@ def build(path):
 			if phone_note:
 				notes_extra[owner].append(f"Phone note for {full}: {phone_note}")
 				report["phone_notes"].append({"customer": name, "text": phone_note})
+			fkey = (family, full.lower(), (email or "").lower()) if family else None
+			if fkey in family_contacts:
+				family_contacts[fkey]["links"].append({"link_doctype": "Customer", "link_name": owner})
+				report["dropped_contact_keys"].append(f"wb:{name}:{key}")
+				continue
 			first, last = split_name(full)
 			c = {"nortek_source_key": f"wb:{name}:{key}", "first_name": first[:140], "last_name": last or None,
 				"designation": title or None, "is_primary_contact": int(key == "main" and not parent),
@@ -229,6 +256,27 @@ def build(path):
 			if email and not EMAIL_RE.fullmatch(email):
 				report["bad_email"].append({"customer": name, "value": email})
 			out["Contact"].append(c)
+			if fkey:
+				family_contacts[fkey] = c
+
+	for parent, div_rows in family_rows.items():
+		f = CUSTOMER_FAMILIES[parent]
+		out["Customer Group"].append({"customer_group_name": f["group"], "parent_customer_group": "All Customer Groups",
+			"is_group": 0})
+		first = customers[s(div_rows[0][0])]
+		customers.setdefault(parent, {**first, "customer_name": parent, "website": first.get("website"),
+			"sales_team": [dict(st) for st in first["sales_team"]]})
+		r = div_rows[0]
+		bill = (s(r[7]), s(r[8]), s(r[9]), norm_zip(r[10], s(r[11]) or "US"), s(r[11]) or "US")
+		if bill[0] and bill[1] and COUNTRIES.get(bill[4]):
+			out["Address"].append({
+				"nortek_source_key": f"wb:{parent}:bill", "address_title": parent, "address_type": "Billing",
+				"address_line1": bill[0][:140], "city": bill[1], "state": bill[2] or None, "pincode": bill[3] or None,
+				"country": COUNTRIES[bill[4]], "is_shipping_address": 0, "is_primary_address": 1,
+				"links": [{"link_doctype": "Customer", "link_name": parent}]})
+		for (fam, _, _), c in family_contacts.items():
+			if fam == parent:
+				c["links"].append({"link_doctype": "Customer", "link_name": parent})
 
 	for name, c in customers.items():
 		c["customer_details"] = "\n".join(notes_extra.get(name, [])) or None
