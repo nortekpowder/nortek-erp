@@ -31,6 +31,9 @@ def _workbook(tmp_path):
 		 None, None, None, None, None, "ACH", None, None, None, None],
 		["Cog Co", "Active", "4 Oak St", "Rome", "NY", "13440", "US", None, None, None, None, None,
 		 None, None, None, None, None, "Payment in Advance", None, None, None, None],
+		*[[f"Mid-West Innovators, Inc. - {d}", "Active", f"{i} Shop Rd", "Alpena", "MI", "49707", "US", "P.O. BOX 1031",
+		   "Alpena", "MI", "49707", "US", "Jessi Reed", None, None, "jessi@mwi.test", None, "Net 30", None,
+		   "Borin Keith", None, None] for i, d in enumerate(["Husky Products", "Pike MFG. Corp"], 1)],
 	])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
 		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
@@ -47,7 +50,9 @@ def _workbook(tmp_path):
 def test_build(tmp_path):
 	out, report = transform.build(_workbook(tmp_path))
 	cust = {c["customer_name"]: c for c in out["Customer"]}
-	assert set(cust) == {"Acme Coating", "Bolt Works", "Cog Co"}  # the location row folds into its parent (Tom, Dec 7)
+	mw = "Mid-West Innovators, Inc."
+	assert set(cust) == {"Acme Coating", "Bolt Works", "Cog Co", mw, f"{mw} - Husky Products",
+		f"{mw} - Pike MFG. Corp"}  # the location row folds into its parent (Tom, Dec 7)
 	assert cust["Acme Coating"]["disabled"] == 0  # archived comes over active
 	assert cust["Acme Coating"]["payment_terms"] == "Net 30"
 	assert cust["Acme Coating"]["sales_team"][0]["sales_person"] == "Tom Chea"
@@ -71,6 +76,19 @@ def test_build(tmp_path):
 	contacts = {c["nortek_source_key"]: c for c in out["Contact"]}
 	assert contacts["wb:Acme Coating:main"]["first_name"] == "Jane Q"
 	assert contacts["wb:Acme Coating:other1"]["email_ids"][0]["email_id"] == "bob@acme.test"
+
+	# Mid-West: divisions stay customers in a family group, plus a parent (Tom, Dec 7)
+	assert {cust[n]["customer_group"] for n in cust if n.startswith(mw)} == {"Mid-West Innovators"}
+	assert cust[mw]["payment_terms"] == "Net 30" and cust[mw]["sales_team"][0]["sales_person"] == "Borin Keith"
+	assert addrs[f"wb:{mw}:bill"]["is_primary_address"] == 1
+	assert addrs[f"wb:{mw} - Pike MFG. Corp:ship"]["links"][0]["link_name"] == f"{mw} - Pike MFG. Corp"
+	jessi = [c for c in out["Contact"] if c["first_name"] == "Jessi"]
+	assert len(jessi) == 1
+	assert {l["link_name"] for l in jessi[0]["links"]} == {mw, f"{mw} - Husky Products", f"{mw} - Pike MFG. Corp"}
+	assert report["dropped_contact_keys"] == [f"wb:{mw} - Pike MFG. Corp:main"]
+	assert report["customer_aliases"] == {"Mid-West Innovators": mw}
+	assert out["Customer Group"] == [{"customer_group_name": "Mid-West Innovators",
+		"parent_customer_group": "All Customer Groups", "is_group": 0}]
 
 	items = {i["item_code"]: i for i in out["Item"]}
 	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130"}

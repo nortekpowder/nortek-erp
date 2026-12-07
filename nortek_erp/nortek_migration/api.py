@@ -10,14 +10,14 @@ import json
 import frappe
 
 ALLOWED = {"Customer", "Contact", "Address", "Item", "Warehouse", "Sales Person", "Payment Terms Template",
-	"Supplier", "UOM", "Item Group"}
+	"Supplier", "UOM", "Item Group", "Customer Group"}
 
 
 PROD_SITE = "nortekpowder.v.frappe.cloud"
 STATUS_KEY = "nortek_workbook_import"
 # Load order matters: terms and reps before customers, customers before addresses and contacts.
 WORKBOOK_ORDER = [("Payment Terms Template", "template_name"), ("Sales Person", "sales_person_name"),
-	("Customer", "customer_name"), ("Address", "nortek_source_key"), ("Contact", "nortek_source_key"),
+	("Customer Group", "customer_group_name"), ("Customer", "customer_name"), ("Address", "nortek_source_key"), ("Contact", "nortek_source_key"),
 	("Item", "item_code")]
 
 
@@ -104,6 +104,11 @@ def fold_location_customers(report):
 	loads created for "Customer - Location" rows: their bill-to addresses and the customers themselves.
 	A customer that already has transactions is kept and reported, never force-deleted. Idempotent."""
 	res = {"customers_deleted": 0, "addresses_deleted": 0, "kept": [], "notes_cleaned": 0}
+	res["contacts_deleted"] = 0
+	for key in report.get("dropped_contact_keys", []):
+		for contact in frappe.get_all("Contact", {"nortek_source_key": key}, pluck="name"):
+			frappe.delete_doc("Contact", contact, ignore_permissions=True)
+			res["contacts_deleted"] += 1
 	frappe.db.commit()  # a failed delete below rolls back only its own customer
 	for row in report.get("location_map", {}):
 		for addr in frappe.get_all("Address", {"nortek_source_key": f"wb:{row}:bill"}, pluck="name"):
