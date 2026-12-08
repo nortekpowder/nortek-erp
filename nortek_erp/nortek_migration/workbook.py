@@ -38,6 +38,7 @@ CUSTOMER_FAMILIES = {
 }
 
 SALES_PARENT = "Sales Team"
+PRICE_LIST = "Standard Selling"  # must match nortek_erp.setup.selling.PRICE_LIST
 CUSTOMER_GROUP = "Commercial"  # leaf group from the setup wizard; group nodes can't be assigned
 TERRITORY = "All Territories"
 EMAIL_RE = re.compile(r"[\w.+'-]+@[\w-]+(\.[\w-]+)+")
@@ -115,7 +116,7 @@ def build(path):
 	report = collections.defaultdict(list)
 	report["location_map"] = {}  # location row -> parent and the Address source key, for loading history
 	out = {k: [] for k in ("Payment Terms Template", "Sales Person", "Customer Group", "Customer", "Address",
-		"Contact", "Item")}
+		"Contact", "Item", "Item Price", "Return Claim")}
 	report["customer_aliases"] = {a: p for p, f in CUSTOMER_FAMILIES.items() for a in f["aliases"]}
 	report["dropped_contact_keys"] = []  # duplicates of a family contact left by earlier loads
 
@@ -311,6 +312,11 @@ def build(path):
 	for r in rows(wb, "Products"):
 		products[s(r[0])] = {"short": s(r[1]), "desc": s(r[2])}
 	stock_price = {s(r[1]): {"short": s(r[0]), "desc": s(r[2])} for r in rows(wb, "Stock Price") if s(r[1])}
+	# The 50 lb per-lb price is the list price; the 25 and 5 lb tiers are Pricing Rules (setup/selling.py).
+	for r in rows(wb, "Stock Price"):
+		if s(r[1]) and isinstance(r[3], (int, float)):
+			out["Item Price"].append({"item_code": s(r[1]), "price_list": PRICE_LIST, "uom": STOCK_UOM,
+				"price_list_rate": float(r[3])})
 	inv_types, inv_codes = collections.defaultdict(set), {}
 	for r in rows(wb, "Inventory"):
 		code = s(r[2])
@@ -351,6 +357,36 @@ def build(path):
 			"include_item_in_manufacturing": 0, "short_code": short or None,
 			"nortek_product_type": ptype[next(iter(types))] if len(types) == 1 else None,
 		})
+
+	# ---- returns (Tom, Dec 8: move the Returns tab into the ERP) ----------------
+	def fmt(v):
+		return v.strftime("%m-%d-%Y") if hasattr(v, "strftime") else s(v)
+
+	if "Returns" in wb.sheetnames:
+		for r in rows(wb, "Returns"):
+			r = tuple(r) + (None,) * 20  # tolerate a narrower sheet
+			claim = s(r[0])
+			if not claim.upper().startswith("RMA-"):
+				continue
+			cust_name = s(r[2])
+			target = report["location_map"].get(cust_name, {}).get("parent") or cust_name
+			match = target if target in customers else next(
+				(n for n in customers if n.lower() == target.lower()), None)
+			notes = [s(r[18])] if s(r[18]) else []
+			if not match:
+				report["returns_customer_unmatched"].append({"claim": claim, "customer": cust_name})
+			out["Return Claim"].append({
+				"name": claim, "date_opened": r[1].date().isoformat() if hasattr(r[1], "date") else None,
+				"customer": match, "customer_text": None if match else cust_name, "po_invoice": s(r[3]) or None, "sales_order": s(r[4]) or None,
+				"item_code": s(r[5]) or None, "lot_no": s(r[6]) or None,
+				"qty_affected": r[7] if isinstance(r[7], (int, float)) else None,
+				"issue_category": s(r[8]) or None, "description": s(r[9]) or None,
+				"replacement_sent": s(r[10]).upper() if s(r[10]).upper() in ("YES", "NO") else None,
+				"return_received": fmt(r[11]) or None, "root_cause": s(r[12]) or None,
+				"corrective_action": s(r[13]) or None, "disposition": s(r[14]) or None,
+				"date_closed": r[15].date().isoformat() if hasattr(r[15], "date") else None,
+				"notes": "\n".join(notes) or None,
+			})
 
 	report["counts"] = {k: len(v) for k, v in out.items()}
 	return out, dict(report)
