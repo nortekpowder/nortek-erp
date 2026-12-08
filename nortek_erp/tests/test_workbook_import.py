@@ -25,7 +25,7 @@ LOCATION_ROW = ["WB Test Coating - Utica", "Active", "2 Side St", "Utica", "NY",
 	"NY", "13501", "US", "Lou Site", None, None, "lou@wbtest.test", None, "ACH", None, None, None, None]
 
 
-def _workbook_bytes(extra_rows=()):
+def _workbook_bytes(extra_rows=(), stock_price=(), returns=()):
 	wb = openpyxl.Workbook()
 	wb.remove(wb.active)
 	_sheet(wb, "Customers", CUST_HDR, [
@@ -33,7 +33,9 @@ def _workbook_bytes(extra_rows=()):
 		 "Jane Doe", None, "315-555-0100", "jane@wbtest.test", None, "Net 30", "UPS/COLLECT", "WB Test Rep", None,
 		 None], *extra_rows])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [["S0SW9901", "W991", "WB White"]])
-	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [])
+	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description", "50 LB - PER LB"], list(stock_price))
+	if returns:
+		_sheet(wb, "Returns", ["Claim ID", "Date Opened", "Customer"], list(returns))
 	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [])
 	_sheet(wb, "Sales Orders", ["Date", "SO #", "Customer", "PO", "Product Code", "Desc"], [])
 	_sheet(wb, "Shipments", ["Ship Date", "SO #", "Customer", "Product Code", "Description"], [])
@@ -160,3 +162,32 @@ class TestWorkbookImport(IntegrationTestCase):
 		jessi = frappe.get_doc("Contact", {"nortek_source_key": f"wb:{mw} - Husky Products:main"})
 		self.assertEqual({l.link_name for l in jessi.links}, {mw, f"{mw} - Husky Products", f"{mw} - Pike MFG. Corp"})
 		self.assertEqual(frappe.db.get_value("Address", {"nortek_source_key": f"wb:{mw}:bill"}, "is_primary_address"), 1)
+
+	def test_prices_and_returns(self):
+		import datetime
+
+		from nortek_erp.setup import selling
+
+		claim = "RMA-2026-901"
+		f = frappe.get_doc({"doctype": "File", "file_name": "wb-test-prices.xlsx", "is_private": 1,
+			"content": _workbook_bytes(stock_price=[["W991", "S0SW9901", "WB White", 12.5]],
+				returns=[[claim, datetime.datetime(2026, 7, 15), "WB Test Coating"]])}).insert(ignore_permissions=True)
+		for _ in range(2):
+			res = api.run_workbook_import(f.name)
+			self.assertEqual(res["state"], "done", res.get("error"))
+			for r in res["results"]:
+				self.assertEqual(r["errors"], 0, r)
+		self.assertEqual(frappe.db.get_value("Item Price", {"item_code": "S0SW9901",
+			"price_list": selling.PRICE_LIST}, "price_list_rate"), 12.5)
+		self.assertEqual(frappe.db.count("Item Price", {"item_code": "S0SW9901"}), 1)
+		doc = frappe.get_doc("Return Claim", claim)
+		self.assertEqual((doc.status, str(doc.date_opened)), ("Open", "2026-07-15"))
+		# New claims continue after the highest imported number.
+		new = frappe.get_doc({"doctype": "Return Claim", "date_opened": "2026-12-08",
+			"customer": doc.customer}).insert()
+		self.assertGreater(int(new.name.rsplit("-", 1)[1]), 901 if new.name.startswith("RMA-2026-") else 0)
+		# Tier pricing rules exist on Stock Color items.
+		for title, min_qty, max_qty, adder in selling.PRICE_TIERS:
+			rule = frappe.get_doc("Pricing Rule", {"title": title})
+			self.assertEqual((rule.margin_type, rule.margin_rate_or_amount, rule.min_qty), ("Amount", adder, min_qty))
+			self.assertEqual([g.item_group for g in rule.item_groups], ["Stock Color"])

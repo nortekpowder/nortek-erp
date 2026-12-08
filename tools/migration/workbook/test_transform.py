@@ -41,7 +41,15 @@ def _workbook(tmp_path):
 		["Nobody Inc", None, "Tom", None, None, None]])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
 		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
-	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [["W023", "S0SW23", "White"]])
+	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description", "50 LB - PER LB"],
+		[["W023", "S0SW23", "White", 12.5]])
+	_sheet(wb, "Returns", ["Claim ID", "Date Opened", "Customer", "PO / Invoice #", "Sales Order", "Product Code",
+		"Lot No.", "Qty", "Issue Category", "Description", "Replacement Sent", "Return Received", "Root Cause",
+		"Corrective Action", "Disposition", "Date Closed", "Status", "Days Open", "Notes"], [
+		["RMA-2026-001", None, "Bolt Works", "Verbal", "SO1206", "S0SW23", "SD26149D", 88, "Clumpy", "clumps", "yes",
+		 None, None, None, None, None, "Open", 3, "call back"],
+		["RMA-2026-002", None, "Unknown Shop", None, None, None, None, None, None, None, None, None, None, None,
+		 None, None, None, None, None]])
 	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [["S", "B020", "P9SB20", "Black"]])
 	_sheet(wb, "Sales Orders", ["Date", "SO #", "Customer", "PO", "Product Code", "Desc"],
 		[[None, "SO1", "Acme Coating", "1", "H1ST130", "Ivory"]])
@@ -99,6 +107,13 @@ def test_build(tmp_path):
 	assert cust["Cog Co"]["nortek_past_due"] == 0
 	assert "nortek_past_due" not in cust["Acme Coating"]
 	assert report["past_due_unmatched"] == ["Nobody Inc"]
+
+	assert out["Item Price"] == [{"item_code": "S0SW23", "price_list": "Standard Selling", "uom": "lbs",
+		"price_list_rate": 12.5}]
+	claims = {c["name"]: c for c in out["Return Claim"]}
+	assert claims["RMA-2026-001"]["customer"] == "Bolt Works" and claims["RMA-2026-001"]["replacement_sent"] == "YES"
+	assert claims["RMA-2026-001"]["lot_no"] == "SD26149D" and claims["RMA-2026-001"]["notes"] == "call back"
+	assert (claims["RMA-2026-002"]["customer"], claims["RMA-2026-002"]["customer_text"]) == (None, "Unknown Shop")
 
 	items = {i["item_code"]: i for i in out["Item"]}
 	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130"}

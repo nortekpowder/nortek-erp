@@ -33,3 +33,7 @@ doctype_js = {
 }
 
 # scheduler_events and overrides are added in later phases.
+
+scheduler_events = {
+	"daily": ["nortek_erp.nortek_selling.doctype.return_claim.return_claim.refresh_days_open"],
+}

@@ -1,0 +1,257 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "RMA-.YYYY.-.###",
+ "creation": "2026-12-08 11:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "date_opened",
+  "customer",
+  "customer_text",
+  "po_invoice",
+  "column_break_1",
+  "status",
+  "date_closed",
+  "days_open",
+  "product_section",
+  "sales_order",
+  "item_code",
+  "column_break_2",
+  "lot_no",
+  "qty_affected",
+  "issue_section",
+  "issue_category",
+  "description",
+  "column_break_3",
+  "replacement_sent",
+  "return_received",
+  "resolution_section",
+  "root_cause",
+  "corrective_action",
+  "column_break_4",
+  "disposition",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "date_opened",
+   "label": "Date Opened",
+   "fieldtype": "Date",
+   "reqd": 1,
+   "default": "Today",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "customer",
+   "label": "Customer",
+   "fieldtype": "Link",
+   "options": "Customer",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer_text",
+   "label": "Customer (as written in workbook)",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "depends_on": "eval:doc.customer_text && !doc.customer",
+   "description": "Loaded from the workbook when the name didn't match a customer. Pick the customer above."
+  },
+  {
+   "fieldname": "po_invoice",
+   "label": "PO / Invoice #",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Open\nClosed",
+   "default": "Open",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "date_closed",
+   "label": "Date Closed",
+   "fieldtype": "Date",
+   "description": "Entering a date closes the claim."
+  },
+  {
+   "fieldname": "days_open",
+   "label": "Days Open",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "product_section",
+   "label": "Product",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "sales_order",
+   "label": "Sales Order",
+   "fieldtype": "Link",
+   "options": "Sales Order",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "item_code",
+   "label": "Product Code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lot_no",
+   "label": "Lot No.",
+   "fieldtype": "Data",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "qty_affected",
+   "label": "Qty Affected (lbs)",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "issue_section",
+   "label": "Issue",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "issue_category",
+   "label": "Issue Category",
+   "fieldtype": "Autocomplete",
+   "options": "Color Mismatch\nContamination\nCure Failure\nWrong Product Shipped\nShipping Damage\nAdhesion Failure\nOff Spec - Gloss\nOff Spec - Texture\nPackaging Defect\nLate Delivery\nWarranty - Field Performance\nClumpy\nReturn\nReroute\nOther",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "description",
+   "label": "Description",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "replacement_sent",
+   "label": "Replacement Sent",
+   "fieldtype": "Select",
+   "options": "\nYES\nNO"
+  },
+  {
+   "fieldname": "return_received",
+   "label": "Return Received",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "resolution_section",
+   "label": "Resolution",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "root_cause",
+   "label": "Root Cause",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "corrective_action",
+   "label": "Corrective Action",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "disposition",
+   "label": "Disposition",
+   "fieldtype": "Autocomplete",
+   "options": "Full Credit\nPartial Credit\nReplace - Rush\nReplace - Standard\nRework\nClaim Denied\nUnder Review\nRestock Fee - 20%\nReturn to Stock\nReroute"
+  },
+  {
+   "fieldname": "notes",
+   "label": "Notes",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Nortek Selling",
+ "name": "Return Claim",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "search_fields": "customer,item_code,lot_no,sales_order",
+ "show_title_field_in_link": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

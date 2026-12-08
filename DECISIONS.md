@@ -35,4 +35,6 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - Past-due accounts (Customer → Past Due Account, loaded from the workbook's Past Due tab): a warning on new sales orders, and Delivery Notes can't be submitted until the flag is cleared. Returns are exempt.
 - New product codes are typed in from the order ("New Product Code" on the items table) and go into the item catalog: patterned codes become lot-tracked Custom Color items with the code fields filled in; other codes go to Other, not stocked.
 - Order History report, opened from a customer or a product: date, SO #, customer, PO, code, description, lot, qty, price, total, shipped, status.
-- Coming in later PRs: Stock Price tab tiers (50/25/5 lb) on order lines, a Returns tab, the order lines screen and dashboard.
+- Prices: the Stock Price tab's 50 lb per-lb price is the `Standard Selling` list price. Pricing Rules on Stock Color add +$1.50/lb for 25–43.999 lb and +$11/lb under 25 lb (the workbook's adders and breaks). Custom Color prices are typed on the order. After the first load, rules are edited in the UI.
+- Returns: `Return Claim` replaces the workbook's Returns tab. Claims keep their RMA numbers; a claim closes when Date Closed is entered.
+- Coming in a later PR: the order lines screen and dashboard.

@@ -69,6 +69,12 @@ def run_workbook_import(file_name, user=None):
 			res["errors"] = len(res["errors"])
 			status["results"].append({"doctype": doctype, **res})
 			frappe.cache.set_value(STATUS_KEY, status)
+		for doctype, loader in (("Item Price", load_item_prices), ("Return Claim", load_return_claims)):
+			res = loader(out.get(doctype, []))
+			res["errors_sample"] = res["errors"][:20]
+			res["errors"] = len(res["errors"])
+			status["results"].append({"doctype": doctype, **res})
+			frappe.cache.set_value(STATUS_KEY, status)
 		status["cleanup"] = fold_location_customers(report)
 		status["state"] = "done"
 	except Exception:
@@ -77,6 +83,71 @@ def run_workbook_import(file_name, user=None):
 		frappe.log_error(title="Nortek workbook import")
 	frappe.cache.set_value(STATUS_KEY, status)
 	return status
+
+
+def load_item_prices(records):
+	"""One price per item and price list (the Stock Price tab's 50 lb per-lb price)."""
+	res = {"created": 0, "updated": 0, "unchanged": 0, "errors": []}
+	for rec in records:
+		try:
+			if not frappe.db.exists("Item", rec["item_code"]):
+				res["errors"].append({"key": rec["item_code"], "error": "no such item"})
+				continue
+			name = frappe.db.get_value("Item Price", {"item_code": rec["item_code"], "price_list": rec["price_list"]})
+			if name:
+				if frappe.db.get_value("Item Price", name, "price_list_rate") == rec["price_list_rate"]:
+					res["unchanged"] += 1
+					continue
+				doc = frappe.get_doc("Item Price", name)
+				doc.price_list_rate = rec["price_list_rate"]
+				doc.save(ignore_permissions=True)
+				res["updated"] += 1
+			else:
+				frappe.get_doc({"doctype": "Item Price", **rec}).insert(ignore_permissions=True)
+				res["created"] += 1
+		except Exception as e:
+			frappe.db.rollback()
+			res["errors"].append({"key": rec.get("item_code"), "error": str(e)[:300]})
+		frappe.db.commit()
+	return res
+
+
+def load_return_claims(records):
+	"""Claims keep their workbook IDs (RMA-2026-001...); new claims continue the numbering."""
+	res = {"created": 0, "updated": 0, "unchanged": 0, "errors": []}
+	top = {}
+	for rec in records:
+		rec = {k: v for k, v in rec.items() if v not in (None, "", [])}
+		name = rec.pop("name")
+		try:
+			if frappe.db.exists("Return Claim", name):
+				doc = frappe.get_doc("Return Claim", name)
+				before = _snapshot(doc)
+				doc.update(rec)
+				doc.flags.ignore_links = True  # history refers to orders that load in Phase 6
+				if _snapshot(doc) != before:
+					doc.save(ignore_permissions=True)
+					res["updated"] += 1
+				else:
+					res["unchanged"] += 1
+			else:
+				doc = frappe.get_doc({"doctype": "Return Claim", **rec})
+				doc.flags.ignore_links = True
+				doc.insert(ignore_permissions=True, set_name=name)
+				res["created"] += 1
+			prefix, _, number = name.rpartition("-")
+			if number.isdigit():
+				top[prefix + "-"] = max(top.get(prefix + "-", 0), int(number))
+		except Exception as e:
+			frappe.db.rollback()
+			res["errors"].append({"key": name, "error": str(e)[:300]})
+		frappe.db.commit()
+	from nortek_erp.setup.selling import _bump_series
+
+	for prefix, number in top.items():
+		_bump_series(prefix, number)
+	frappe.db.commit()
+	return res
 
 
 def _respect_payment_terms(out):
