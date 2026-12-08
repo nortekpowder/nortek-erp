@@ -341,6 +341,10 @@ def build(path):
 	for code, v in inv_codes.items():
 		if code not in products:
 			extra.setdefault(code, {**v, "source": "Inventory"})
+	# Tom, Dec 8: a code on the Stock Price tab but not the Products tab (e.g. S5VD39) still goes in the catalog.
+	for code, v in stock_price.items():
+		if code not in products:
+			extra.setdefault(code, {**v, "source": "Stock Price"})
 	report["codes_not_on_products_tab"] = sorted(extra)
 
 	ptype = {"S": "Stock", "B": "Blanket", "C": "Custom Stock", "D": "Delete When Empty"}

@@ -42,7 +42,7 @@ def _workbook(tmp_path):
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
 		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
 	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description", "50 LB - PER LB"],
-		[["W023", "S0SW23", "White", 12.5]])
+		[["W023", "S0SW23", "White", 12.5], ["D039", "S5VD39", "Bronze Vein", 14.0]])
 	_sheet(wb, "Returns", ["Claim ID", "Date Opened", "Customer", "PO / Invoice #", "Sales Order", "Product Code",
 		"Lot No.", "Qty", "Issue Category", "Description", "Replacement Sent", "Return Received", "Root Cause",
 		"Corrective Action", "Disposition", "Date Closed", "Status", "Days Open", "Notes"], [
@@ -109,21 +109,25 @@ def test_build(tmp_path):
 	assert report["past_due_unmatched"] == ["Nobody Inc"]
 
 	assert out["Item Price"] == [{"item_code": "S0SW23", "price_list": "Standard Selling", "uom": "lbs",
-		"price_list_rate": 12.5}]
+		"price_list_rate": 12.5}, {"item_code": "S5VD39", "price_list": "Standard Selling", "uom": "lbs",
+		"price_list_rate": 14.0}]
 	claims = {c["name"]: c for c in out["Return Claim"]}
 	assert claims["RMA-2026-001"]["customer"] == "Bolt Works" and claims["RMA-2026-001"]["replacement_sent"] == "YES"
 	assert claims["RMA-2026-001"]["lot_no"] == "SD26149D" and claims["RMA-2026-001"]["notes"] == "call back"
 	assert (claims["RMA-2026-002"]["customer"], claims["RMA-2026-002"]["customer_text"]) == (None, "Unknown Shop")
 
 	items = {i["item_code"]: i for i in out["Item"]}
-	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130"}
+	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130", "S5VD39"}
 	assert items["S0SW23"]["item_group"] == "Stock Color" and items["S0SW23"]["short_code"] == "W023"
 	assert items["H1ST130"]["item_group"] == "Custom Color"
 	assert items["CUSTOM"]["item_group"] == "Other" and items["CUSTOM"]["is_stock_item"] == 0
 	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
-	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20"]
+	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20", "S5VD39"]
 	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "Due on Receipt"}
 	assert items["S0SW23"]["stock_uom"] == "lbs"
+	# On the Stock Price tab only (Tom, Dec 8): still loaded, as a stock color.
+	assert (items["S5VD39"]["item_group"], items["S5VD39"]["short_code"], items["S5VD39"]["item_name"]) == (
+		"Stock Color", "D039", "Bronze Vein")
 
 
 def test_return_customer_alias(tmp_path, monkeypatch):
