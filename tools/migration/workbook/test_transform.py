@@ -126,6 +126,15 @@ def test_build(tmp_path):
 	assert items["S0SW23"]["stock_uom"] == "lbs"
 
 
+def test_return_customer_alias(tmp_path, monkeypatch):
+	from nortek_erp.nortek_migration import workbook
+
+	monkeypatch.setitem(workbook.RETURN_CUSTOMER_ALIASES, "unknown shop", "Cog Co")
+	out, _ = transform.build(_workbook(tmp_path))
+	claims = {c["name"]: c for c in out["Return Claim"]}
+	assert (claims["RMA-2026-002"]["customer"], claims["RMA-2026-002"]["customer_text"]) == ("Cog Co", None)
+
+
 def test_clean_phone_and_website():
 	assert transform.clean_phone("516-442-3340 x 102") == ("516-442-3340", "x 102")
 	assert transform.clean_phone("(603) 329-4259") == ("(603) 329-4259", "")
