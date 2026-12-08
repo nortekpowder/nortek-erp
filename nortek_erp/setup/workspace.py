@@ -18,6 +18,9 @@ CARDS = [
 	("Shipped This Month (lbs)", M + "shipped_lbs_this_month"),
 	("Open Returns", M + "open_returns"),
 ]
+# Only the dollar tile is money. New Number Cards pick up the default currency, which would show counts and
+# pounds as "$ 0.00", so every other tile gets its currency cleared.
+CURRENCY = {"Backlog ($)": "USD"}
 SHORTCUTS = [
 	# label, type, link_to, doc_view
 	("New Sales Order", "DocType", "Sales Order", "New"),
@@ -38,7 +41,8 @@ def apply():
 			doc.update(values)
 			doc.save(ignore_permissions=True)
 		else:
-			frappe.get_doc({"doctype": "Number Card", "name": label, **values}).insert(ignore_permissions=True)
+			doc = frappe.get_doc({"doctype": "Number Card", "name": label, **values}).insert(ignore_permissions=True)
+		doc.db_set("currency", CURRENCY.get(label), update_modified=False)
 
 	content = [{"id": "nortek-h1", "type": "header", "data": {"text": "<span class=\"h4\"><b>Order Desk</b></span>", "col": 12}}]
 	content += [{"id": f"nortek-c{i}", "type": "number_card", "data": {"number_card_name": label, "col": 3}}

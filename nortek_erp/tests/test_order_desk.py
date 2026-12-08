@@ -22,6 +22,8 @@ class TestOrderDesk(IntegrationTestCase):
 		for label, method in workspace.CARDS:
 			card = frappe.get_doc("Number Card", label)
 			self.assertEqual((card.type, card.method), ("Custom", method))
+			# Counts and pounds must not render as money.
+			self.assertEqual(card.currency or None, workspace.CURRENCY.get(label))
 			result = frappe.get_attr(method)()
 			self.assertIn("value", result)
 		self.assertEqual(dashboard.open_returns()["route"], ["List", "Return Claim"])
