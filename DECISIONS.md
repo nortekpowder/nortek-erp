@@ -27,3 +27,12 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - **"Customer - Location" rows fold into the parent customer** (Tom, Dec 7). Each of the 85 rows becomes an extra ship-to address on the parent, titled with the location part of the name (for example "Utica"). The location's contacts and notes move to the parent; its bill-to, payment terms and sales rep are dropped. No customer is created for it, and the import deletes location customers left by earlier loads (one with transactions is kept and reported). History orders placed under a location row go under the parent, shipping to that address (`report["location_map"]`).
 - **Companies with divisions (Tom, Dec 7):** Mid-West Innovators, Inc. has divisions (Husky Products, Coating Concepts, Garison Coatings, Pike MFG, Summit MFG). Each division stays its own customer, in the customer group "Mid-West Innovators", and a parent customer "Mid-West Innovators, Inc." is added with the shared bill-to, terms and rep. A contact listed on several divisions is one contact linked to all of them. "Mid-West Innovators" in order history means the parent. Configured in `CUSTOMER_FAMILIES` in `workbook.py`. Aluminox Manufacturing and Armstrong World Industries are single customers with several ship-tos, on hold for now.
 - **Payment terms (Tom, Dec 7):** ACH customers get Net 30 and Payment in Advance customers get Due on Receipt. Neither is a template.
+
+## Phase 2: sales orders (Tom, Dec 8)
+- Customer PO number and PO PDF are optional (some orders have no PO).
+- New orders continue the workbook numbering: SO2931, SO2932, ... (`setup/selling.py`; the counter never moves backwards).
+- Ship via and sales rep live on the customer and fill in when an order is started. The requested ship date is typed on each line.
+- Past-due accounts (Customer → Past Due Account, loaded from the workbook's Past Due tab): a warning on new sales orders, and Delivery Notes can't be submitted until the flag is cleared. Returns are exempt.
+- New product codes are typed in from the order ("New Product Code" on the items table) and go into the item catalog: patterned codes become lot-tracked Custom Color items with the code fields filled in; other codes go to Other, not stocked.
+- Order History report, opened from a customer or a product: date, SO #, customer, PO, code, description, lot, qty, price, total, shipped, status.
+- Coming in later PRs: Stock Price tab tiers (50/25/5 lb) on order lines, a Returns tab, the order lines screen and dashboard.

@@ -35,6 +35,10 @@ def _workbook(tmp_path):
 		   "Alpena", "MI", "49707", "US", "Jessi Reed", None, None, "jessi@mwi.test", None, "Net 30", None,
 		   "Borin Keith", None, None] for i, d in enumerate(["Husky Products", "Pike MFG. Corp"], 1)],
 	])
+	_sheet(wb, "Past Due", ["Customer", "Date Added", "Added By", "Notes", "Cleared Date", "Status"], [
+		["Bolt Works", None, "Tom", "DO NOT SHIP", None, None],
+		["Cog Co", None, "Tom", None, "12-01-2026", "Cleared"],
+		["Nobody Inc", None, "Tom", None, None, None]])
 	_sheet(wb, "Products", ["Product Code", "Short Code", "Description"], [
 		["S0SW23", "W023", "White"], ["CUSTOM", None, "Custom - no product code yet"]])
 	_sheet(wb, "Stock Price", ["Short Code", "Product Code", "Description"], [["W023", "S0SW23", "White"]])
@@ -89,6 +93,12 @@ def test_build(tmp_path):
 	assert report["customer_aliases"] == {"Mid-West Innovators": mw}
 	assert out["Customer Group"] == [{"customer_group_name": "Mid-West Innovators",
 		"parent_customer_group": "All Customer Groups", "is_group": 0}]
+
+	# Past Due tab (Tom, Dec 8): open rows flag the customer; cleared rows load with the flag off.
+	assert cust["Bolt Works"]["nortek_past_due"] == 1 and "DO NOT SHIP" in cust["Bolt Works"]["nortek_past_due_note"]
+	assert cust["Cog Co"]["nortek_past_due"] == 0
+	assert "nortek_past_due" not in cust["Acme Coating"]
+	assert report["past_due_unmatched"] == ["Nobody Inc"]
 
 	items = {i["item_code"]: i for i in out["Item"]}
 	assert set(items) == {"S0SW23", "CUSTOM", "P9SB20", "H1ST130"}

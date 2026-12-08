@@ -278,6 +278,25 @@ def build(path):
 			if fam == parent:
 				c["links"].append({"link_doctype": "Customer", "link_name": parent})
 
+	# Past Due tab: accounts on hold get the past-due flag (warning on new orders, shipping blocked).
+	# Cleared rows stay in the tab as history; they load with the flag off.
+	if "Past Due" in wb.sheetnames:
+		for r in rows(wb, "Past Due"):
+			row_name = s(r[0])
+			target = report["location_map"].get(row_name, {}).get("parent") or row_name
+			if target not in customers:
+				report["past_due_unmatched"].append(row_name)
+				continue
+			cleared = bool(r[4]) or s(r[5]).lower() == "cleared"
+			added = r[1].strftime("%m-%d-%Y") if hasattr(r[1], "strftime") else s(r[1])
+			note = " ".join(x for x in (f"Added {added}" if added else "", f"by {s(r[2])}." if s(r[2]) else "",
+				s(r[3])) if x).strip()
+			customers[target]["nortek_past_due"] = 0 if cleared else 1
+			if not cleared:
+				customers[target]["nortek_past_due_note"] = note or None
+				if target not in report["past_due"]:
+					report["past_due"].append(target)
+
 	for name, c in customers.items():
 		c["customer_details"] = "\n".join(notes_extra.get(name, [])) or None
 		out["Customer"].append(c)
