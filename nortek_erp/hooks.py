@@ -18,7 +18,18 @@ after_install = "nortek_erp.setup.install.after_migrate"
 after_migrate = "nortek_erp.setup.install.after_migrate"
 
 doc_events = {
-	"Item": {"validate": "nortek_erp.nortek_product.item_hooks.set_code_fields"},
+	"Item": {
+		"before_validate": "nortek_erp.nortek_product.item_hooks.set_default_group",
+		"validate": "nortek_erp.nortek_product.item_hooks.set_code_fields",
+	},
+	"Sales Order": {"validate": "nortek_erp.nortek_selling.sales_order.warn_past_due"},
+	"Delivery Note": {"before_submit": "nortek_erp.nortek_selling.sales_order.block_past_due_shipment"},
+}
+
+doctype_js = {
+	"Sales Order": "public/js/sales_order.js",
+	"Customer": "public/js/order_history_button.js",
+	"Item": "public/js/order_history_button.js",
 }
 
 # scheduler_events and overrides are added in later phases.

@@ -9,3 +9,15 @@ def set_code_fields(doc, method=None):
 	for field in PARSED_FIELDS:
 		doc.set(field, getattr(p, field))
 	doc.code_parsed = 1 if p.parsed else 0
+
+
+def default_group(item_code):
+	"""Group for a code typed in by hand: a patterned code is a Custom Color (Stock Colors come from the
+	stock price list), anything else goes to Other."""
+	return "Custom Color" if parse(item_code).parsed else "Other"
+
+
+def set_default_group(doc, method=None):
+	"""Item.before_validate: new codes created from an order line or quick entry often have no group yet."""
+	if not doc.item_group or doc.item_group == "All Item Groups":
+		doc.item_group = default_group(doc.item_code)

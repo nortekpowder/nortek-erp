@@ -51,6 +51,17 @@ def get_custom_fields():
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
 			{"fieldname": "preferred_ship_via", "label": "Preferred Ship Via", "fieldtype": "Data",
 			 "insert_after": "digit_id"},
+			# Tom (Dec 8): past-due accounts get a warning on new sales orders, not a block.
+			{"fieldname": "nortek_past_due", "label": "Past Due Account", "fieldtype": "Check",
+			 "insert_after": "preferred_ship_via", "in_standard_filter": 1, "bold": 1,
+			 "description": "Shows a warning when a sales order is created for this customer."},
+			{"fieldname": "nortek_past_due_note", "label": "Past Due Note", "fieldtype": "Small Text",
+			 "insert_after": "nortek_past_due", "depends_on": "nortek_past_due"},
+		],
+		"Sales Order": [
+			# Tom (Dec 8): ship via comes from the customer profile and fills in when an order is started.
+			{"fieldname": "nortek_ship_via", "label": "Ship Via", "fieldtype": "Data", "insert_after": "po_date",
+			 "fetch_from": "customer.preferred_ship_via", "fetch_if_empty": 1, "in_standard_filter": 1},
 		],
 		"Contact": [
 			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "company_name",

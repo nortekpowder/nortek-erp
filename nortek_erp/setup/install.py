@@ -1,6 +1,6 @@
 import frappe
 
-from nortek_erp.setup import custom_fields, defaults, list_views, master_setup
+from nortek_erp.setup import custom_fields, defaults, list_views, master_setup, selling
 
 
 def after_migrate():
@@ -8,4 +8,5 @@ def after_migrate():
 	defaults.apply()
 	master_setup.apply()
 	list_views.apply()
+	selling.apply()
 	frappe.db.commit()
