@@ -38,6 +38,13 @@ CUSTOMER_FAMILIES = {
 }
 
 SALES_PARENT = "Sales Team"
+# Returns tab names that differ from the customer record (Tom confirmed, Dec 8). Matched case-insensitively.
+RETURN_CUSTOMER_ALIASES = {
+	"momentum manufacturing": "Momentum Manufacturing Group",
+	"peerless": "Peerless Coating LLC",
+	"mannion fabrication": "Mannion Fabrication LLC",
+	"performance powder coatings": "Performance Powder Coating, LLC - FL",
+}
 PRICE_LIST = "Standard Selling"  # must match nortek_erp.setup.selling.PRICE_LIST
 CUSTOMER_GROUP = "Commercial"  # leaf group from the setup wizard; group nodes can't be assigned
 TERRITORY = "All Territories"
@@ -334,6 +341,10 @@ def build(path):
 	for code, v in inv_codes.items():
 		if code not in products:
 			extra.setdefault(code, {**v, "source": "Inventory"})
+	# Tom, Dec 8: a code on the Stock Price tab but not the Products tab (e.g. S5VD39) still goes in the catalog.
+	for code, v in stock_price.items():
+		if code not in products:
+			extra.setdefault(code, {**v, "source": "Stock Price"})
 	report["codes_not_on_products_tab"] = sorted(extra)
 
 	ptype = {"S": "Stock", "B": "Blanket", "C": "Custom Stock", "D": "Delete When Empty"}
@@ -370,6 +381,7 @@ def build(path):
 				continue
 			cust_name = s(r[2])
 			target = report["location_map"].get(cust_name, {}).get("parent") or cust_name
+			target = RETURN_CUSTOMER_ALIASES.get(target.lower(), target)
 			match = target if target in customers else next(
 				(n for n in customers if n.lower() == target.lower()), None)
 			notes = [s(r[18])] if s(r[18]) else []
