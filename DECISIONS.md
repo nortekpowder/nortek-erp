@@ -38,3 +38,9 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - Prices: the Stock Price tab's 50 lb per-lb price is the `Standard Selling` list price. Pricing Rules on Stock Color add +$1.50/lb for 25–43.999 lb and +$11/lb under 25 lb (the workbook's adders and breaks). Custom Color prices are typed on the order. After the first load, rules are edited in the UI.
 - Returns: `Return Claim` replaces the workbook's Returns tab. Claims keep their RMA numbers; a claim closes when Date Closed is entered.
 - Order Desk workspace (inspired by Tom's own ERP, not copied): tiles for open lines, backlog lbs and $, lines older than 14 days, past-due lines, lbs shipped this month and open returns, plus shortcuts. The Order Lines report is the line-level orders screen: a View filter (Open, Past Due, Drafts, Shipped, Cancelled, All) works like tabs, and one search box matches SO #, customer, PO, code or lot. Built in `setup/workspace.py` and rebuilt on every migrate.
+
+## No sales tax on orders (Tom, Dec 10)
+"Remove everything tax related from the sales orders", for sales orders and delivery notes (Tom picked both).
+`setup/selling.py` hides the tax fields, taxes table, tax totals and tax breakup on both forms and their lines,
+and turns off every Sales Taxes and Charges Template (ERPNext's US setup had made "US ST 6%" the default).
+Any tax is handled in QuickBooks.
