@@ -11,6 +11,10 @@ frappe.query_reports["Order Lines"] = {
 			&& data.delivery_date < frappe.datetime.get_today()) {
 			value = `<span style="color: var(--red-600)">${value}</span>`;
 		}
+		if (column.fieldname === "availability" && data && data.availability) {
+			const color = { "In Stock": "green", "Out of Stock": "red", Shipped: "gray" }[data.availability];
+			value = `<span style="color: var(--${color}-600)">${value}</span>`;
+		}
 		return value;
 	},
 };

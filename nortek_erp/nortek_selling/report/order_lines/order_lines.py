@@ -9,6 +9,7 @@ from frappe import _
 from frappe.utils import date_diff, getdate, today
 
 from nortek_erp.nortek_selling.report.order_history.order_history import _lots
+from nortek_erp.nortek_stock.report.committed_to_orders.committed_to_orders import on_hand
 
 VIEWS = ("Open", "Past Due", "Drafts", "Shipped", "Cancelled", "All")
 OPEN_STATUSES = ("Closed", "Completed", "Cancelled")
@@ -19,8 +20,10 @@ def execute(filters=None):
 	f = frappe._dict(filters or {})
 	rows = lines(f.view or "Open", customer=f.customer)
 	lots = _lots([r.so_detail for r in rows])
+	stock = on_hand([r.item_code for r in rows])
 	for r in rows:
 		r.lot = ", ".join(sorted(lots.get(r.so_detail, [])))
+		r.availability = availability(r, stock)
 	if f.search:
 		q = f.search.strip().lower()
 		rows = [r for r in rows if any(q in str(r.get(k) or "").lower()
@@ -68,6 +71,16 @@ def lines(view="Open", customer=None):
 	return rows
 
 
+def availability(row, stock):
+	"""Like the workbook's Availability column: Shipped, In Stock if the lbs on hand cover what's left to ship,
+	else Out of Stock. Cancelled lines stay blank."""
+	if row.docstatus == 2:
+		return ""
+	if row.left_to_ship <= 0:
+		return "Shipped"
+	return "In Stock" if (stock.get(row.item_code) or 0) >= row.left_to_ship else "Out of Stock"
+
+
 def _columns():
 	return [
 		{"fieldname": "transaction_date", "label": _("Date"), "fieldtype": "Date", "width": 95},
@@ -82,6 +95,7 @@ def _columns():
 		{"fieldname": "amount", "label": _("Total"), "fieldtype": "Currency", "width": 95},
 		{"fieldname": "delivery_date", "label": _("Requested Ship"), "fieldtype": "Date", "width": 105},
 		{"fieldname": "days_open", "label": _("Days Open"), "fieldtype": "Int", "width": 80},
+		{"fieldname": "availability", "label": _("Availability"), "fieldtype": "Data", "width": 105},
 		{"fieldname": "lot", "label": _("Lot"), "fieldtype": "Data", "width": 110},
 		{"fieldname": "ship_via", "label": _("Ship Via"), "fieldtype": "Data", "width": 110},
 		{"fieldname": "status", "label": _("Status"), "fieldtype": "Data", "width": 105},

@@ -16,6 +16,8 @@ from pathlib import Path
 
 import openpyxl
 
+from nortek_erp.nortek_stock.lots import lot_date
+
 from nortek_erp.nortek_product.code_parser import parse
 
 COUNTRIES = {"US": "United States", "CA": "Canada", "AE": "United Arab Emirates", "GB": "United Kingdom",
@@ -62,6 +64,13 @@ def s(v):
 def rows(wb, sheet, header_row=2):
 	for i, r in enumerate(wb[sheet].iter_rows(values_only=True)):
 		if i > header_row and r and r[0] is not None and s(r[0]):
+			yield r
+
+
+def inventory_rows(wb):
+	"""Inventory tab rows with a product code. The Type column (first) is often blank and no longer used."""
+	for i, r in enumerate(wb["Inventory"].iter_rows(values_only=True)):
+		if i > 2 and r and len(r) > 2 and s(r[2]):
 			yield r
 
 
@@ -324,14 +333,12 @@ def build(path):
 		if s(r[1]) and isinstance(r[3], (int, float)):
 			out["Item Price"].append({"item_code": s(r[1]), "price_list": PRICE_LIST, "uom": STOCK_UOM,
 				"price_list_rate": float(r[3])})
-	inv_types, inv_codes = collections.defaultdict(set), {}
-	for r in rows(wb, "Inventory"):
+	inv_codes = {}
+	for r in inventory_rows(wb):
 		code = s(r[2])
 		if not code:
 			continue
 		inv_codes.setdefault(code, {"short": s(r[1]), "desc": s(r[3])})
-		if s(r[0]) in ("S", "B", "C", "D"):
-			inv_types[code].add(s(r[0]))
 	extra = {}
 	for sheet, ci, di in (("Sales Orders", 4, 5), ("Shipments", 3, 4)):
 		for r in wb[sheet].iter_rows(min_row=4, values_only=True):
@@ -347,7 +354,6 @@ def build(path):
 			extra.setdefault(code, {**v, "source": "Stock Price"})
 	report["codes_not_on_products_tab"] = sorted(extra)
 
-	ptype = {"S": "Stock", "B": "Blanket", "C": "Custom Stock", "D": "Delete When Empty"}
 	for code in sorted(set(products) | set(extra)):
 		src = products.get(code) or extra[code]
 		desc = src["desc"] or stock_price.get(code, {}).get("desc") or inv_codes.get(code, {}).get("desc") or code
@@ -359,15 +365,45 @@ def build(path):
 		else:
 			group = "Other"
 			report["unparsed_codes"].append(code)
-		types = inv_types.get(code, set())
-		if len(types) > 1:
-			report["mixed_inventory_types"].append({"code": code, "types": sorted(types)})
 		out["Item"].append({
 			"item_code": code, "item_name": desc[:140], "description": desc, "item_group": group,
 			"stock_uom": STOCK_UOM, "is_stock_item": int(physical), "has_batch_no": int(physical),
 			"include_item_in_manufacturing": 0, "short_code": short or None,
-			"nortek_product_type": ptype[next(iter(types))] if len(types) == 1 else None,
 		})
+
+	# ---- lots (Tom, Dec 10: load the Inventory tab's lots into their bins, $0 cost) ----------
+	# One record per lot. A lot split over two places has a row per place. A lot number that two products
+	# share gets the product code added for the second product (ERP lot numbers are unique).
+	inv = [r for r in inventory_rows(wb) if len(r) > 4 and s(r[4])]
+	codes_by_lot = collections.defaultdict(set)
+	for r in inv:
+		codes_by_lot[s(r[4]).upper()].add(s(r[2]))
+	lots = {}
+	for r in inv:
+		r = tuple(r) + (None,) * 12
+		code, lot = s(r[2]), s(r[4]).upper()
+		made = lot_date(lot)
+		total = r[8] if isinstance(r[8], (int, float)) else 0
+		if total <= 0:
+			report["lots_empty_skipped"].append(lot)
+			continue
+		if len(codes_by_lot[lot]) > 1 and code != sorted(codes_by_lot[lot])[0]:
+			report["lots_renamed"].append({"lot": lot, "code": code, "loaded_as": f"{lot}-{code}"})
+			lot = f"{lot}-{code}"
+		rec = lots.setdefault(lot, {"batch_id": lot, "item": code, "manufacturing_date": None, "box_size": None,
+			"full_boxes": 0, "partial_lb": 0, "notes": [], "places": []})
+		rec["manufacturing_date"] = made.isoformat() if made else None
+		if isinstance(r[5], (int, float)) and not rec["box_size"]:
+			rec["box_size"] = r[5]
+		rec["full_boxes"] += int(r[6]) if isinstance(r[6], (int, float)) else 0
+		rec["partial_lb"] += r[7] if isinstance(r[7], (int, float)) else 0
+		rec["places"].append({"location": s(r[9]), "qty": round(float(total), 3)})
+		# Tom (Dec 10): Reserved For is kept as a note on the lot, not a hold.
+		if s(r[10]):
+			rec["notes"].append(f"Reserved For: {s(r[10])}")
+		if s(r[11]):
+			rec["notes"].append(s(r[11]))
+	out["Lot"] = list(lots.values())
 
 	# ---- returns (Tom, Dec 8: move the Returns tab into the ERP) ----------------
 	def fmt(v):

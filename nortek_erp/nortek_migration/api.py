@@ -76,6 +76,12 @@ def run_workbook_import(file_name, user=None):
 			status["results"].append({"doctype": doctype, **res})
 			frappe.cache.set_value(STATUS_KEY, status)
 		status["cleanup"] = fold_location_customers(report)
+		from nortek_erp.nortek_stock.opening import load_lots
+
+		res = load_lots(out.get("Lot", []))
+		res["errors_sample"] = res["errors"][:20]
+		res["errors"] = len(res["errors"])
+		status["results"].append({"doctype": "Lot", **res})
 		status["state"] = "done"
 	except Exception:
 		status["state"] = "failed"

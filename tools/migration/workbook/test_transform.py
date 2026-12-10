@@ -50,7 +50,12 @@ def _workbook(tmp_path):
 		 None, None, None, None, None, "Open", 3, "call back"],
 		["RMA-2026-002", None, "Unknown Shop", None, None, None, None, None, None, None, None, None, None, None,
 		 None, None, None, None, None]])
-	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description"], [["S", "B020", "P9SB20", "Black"]])
+	_sheet(wb, "Inventory", ["Type", "Short Code", "Product Code", "Description", "Lot No", "Box Size (lb)",
+		"Full Boxes", "Partial (lb)", "Total (lb)", "Location", "Reserved For", "Notes"], [
+		["S", "B020", "P9SB20", "Black", "SD26106D", 50, 2, 10, 110, "B3-4/R6 FLOOR", "GUNDERLIN", "top shelf"],
+		[None, "B020", "P9SB20", "Black", "SD26106D", 50, 1, 0, 50, "R6 FLOOR", None, None],
+		["S", "W023", "S0SW23", "White", "SD26106D", 50, 1, 0, 50, "R7 WALL", None, None],
+		["D", "B020", "P9SB20", "Black", "SD25001A", 44, 0, 0, 0, "B1-1", None, None]])
 	_sheet(wb, "Sales Orders", ["Date", "SO #", "Customer", "PO", "Product Code", "Desc"],
 		[[None, "SO1", "Acme Coating", "1", "H1ST130", "Ivory"]])
 	_sheet(wb, "Shipments", ["Ship Date", "SO #", "Customer", "Product Code", "Description"], [])
@@ -121,10 +126,21 @@ def test_build(tmp_path):
 	assert items["S0SW23"]["item_group"] == "Stock Color" and items["S0SW23"]["short_code"] == "W023"
 	assert items["H1ST130"]["item_group"] == "Custom Color"
 	assert items["CUSTOM"]["item_group"] == "Other" and items["CUSTOM"]["is_stock_item"] == 0
-	assert items["P9SB20"]["nortek_product_type"] == "Stock" and items["P9SB20"]["has_batch_no"] == 1
+	assert "nortek_product_type" not in items["P9SB20"] and items["P9SB20"]["has_batch_no"] == 1
 	assert sorted(report["codes_not_on_products_tab"]) == ["H1ST130", "P9SB20", "S5VD39"]
 	assert {t["template_name"] for t in out["Payment Terms Template"]} == {"Net 30", "Due on Receipt"}
 	assert items["S0SW23"]["stock_uom"] == "lbs"
+	# Lots (Tom, Dec 10): split rows make one lot, a shared lot number gets the code added, 0 lb is skipped,
+	# Reserved For is only a note, and the Type column doesn't matter.
+	lots = {l["batch_id"]: l for l in out["Lot"]}
+	assert set(lots) == {"SD26106D", "SD26106D-S0SW23"}
+	black = lots["SD26106D"]
+	assert (black["item"], black["manufacturing_date"], black["full_boxes"], black["partial_lb"]) == (
+		"P9SB20", "2026-04-16", 3, 10)
+	assert black["places"] == [{"location": "B3-4/R6 FLOOR", "qty": 110.0}, {"location": "R6 FLOOR", "qty": 50.0}]
+	assert black["notes"] == ["Reserved For: GUNDERLIN", "top shelf"]
+	assert lots["SD26106D-S0SW23"]["manufacturing_date"] == "2026-04-16"
+	assert report["lots_empty_skipped"] == ["SD25001A"]
 	# On the Stock Price tab only (Tom, Dec 8): still loaded, as a stock color.
 	assert (items["S5VD39"]["item_group"], items["S5VD39"]["short_code"], items["S5VD39"]["item_name"]) == (
 		"Stock Color", "D039", "Bronze Vein")
@@ -146,3 +162,22 @@ def test_clean_phone_and_website():
 	assert transform.clean_phone("315 555 0100 / 315 555 0101") == ("315 555 0100", "/ 315 555 0101")
 	assert transform.clean_phone("3155550100315555010131555501023") == ("", "3155550100315555010131555501023")
 	assert transform.clean_website("https://x.test/?gclid=abc") == "https://x.test/"
+
+
+def test_lot_helpers():
+	import datetime
+
+	from nortek_erp.nortek_stock.lots import UNASSIGNED, lot_date, resolve_location
+
+	assert lot_date("SD26106D") == datetime.date(2026, 4, 16)
+	assert lot_date("sd25024l") == datetime.date(2025, 1, 24)
+	assert lot_date("SD2193C") is None and lot_date("NFPE00A1") is None and lot_date("SD26400A") is None
+	bins = {"B3-4": "B3-4 - NPCL", "R6 FLOOR": "R6 FLOOR - NPCL", "R11-1 QC": "R11-1 QC - NPCL",
+		UNASSIGNED: "UNASSIGNED - NPCL"}
+	assert resolve_location("B3-4", bins) == ("B3-4 - NPCL", True)
+	assert resolve_location("r6floor", bins) == ("R6 FLOOR - NPCL", True)
+	assert resolve_location("FLOOR R6", bins) == ("R6 FLOOR - NPCL", True)
+	assert resolve_location("B3-4/R6 FLOOR", bins) == ("B3-4 - NPCL", False)
+	assert resolve_location("11-1QC", bins) == ("R11-1 QC - NPCL", True)
+	assert resolve_location("", bins) == (UNASSIGNED, False)
+	assert resolve_location("NOWHERE", bins) == (UNASSIGNED, False)

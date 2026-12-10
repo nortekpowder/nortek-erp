@@ -23,7 +23,19 @@ doc_events = {
 		"validate": "nortek_erp.nortek_product.item_hooks.set_code_fields",
 	},
 	"Sales Order": {"validate": "nortek_erp.nortek_selling.sales_order.warn_past_due"},
-	"Delivery Note": {"before_submit": "nortek_erp.nortek_selling.sales_order.block_past_due_shipment"},
+	"Delivery Note": {
+		"before_submit": "nortek_erp.nortek_selling.sales_order.block_past_due_shipment",
+		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+		"on_cancel": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+	},
+	"Stock Entry": {
+		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+		"on_cancel": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+	},
+	"Stock Reconciliation": {
+		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+		"on_cancel": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+	},
 }
 
 doctype_js = {
@@ -36,4 +48,5 @@ doctype_js = {
 
 scheduler_events = {
 	"daily": ["nortek_erp.nortek_selling.doctype.return_claim.return_claim.refresh_days_open"],
+	"hourly": ["nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
 }

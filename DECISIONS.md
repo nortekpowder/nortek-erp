@@ -38,3 +38,21 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - Prices: the Stock Price tab's 50 lb per-lb price is the `Standard Selling` list price. Pricing Rules on Stock Color add +$1.50/lb for 25–43.999 lb and +$11/lb under 25 lb (the workbook's adders and breaks). Custom Color prices are typed on the order. After the first load, rules are edited in the UI.
 - Returns: `Return Claim` replaces the workbook's Returns tab. Claims keep their RMA numbers; a claim closes when Date Closed is entered.
 - Order Desk workspace (inspired by Tom's own ERP, not copied): tiles for open lines, backlog lbs and $, lines older than 14 days, past-due lines, lbs shipped this month and open returns, plus shortcuts. The Order Lines report is the line-level orders screen: a View filter (Open, Past Due, Drafts, Shipped, Cancelled, All) works like tabs, and one search box matches SO #, customer, PO, code or lot. Built in `setup/workspace.py` and rebuilt on every migrate.
+
+## Phase 3: inventory and lots (Tom, Dec 10)
+- The Inventory tab's lots load as opening stock on the day of the load, at $0 cost (QuickBooks does the accounting).
+  Each lot keeps its lot number, box size, full boxes and partial lb. Code: `nortek_stock/opening.py`.
+- Product types (Stock / Blanket / Custom Stock / Delete When Empty) are dropped completely: they came from an old
+  audit project. The `nortek_product_type` field is removed.
+- Locations: a lot goes in the first bin its Location names. Near-misses are mapped in `LOCATION_ALIASES`, places
+  that aren't Digit bins become new bins (`NEW_BINS`), and anything else goes to UNASSIGNED. The workbook text is
+  kept in the lot's notes whenever it wasn't exactly one bin.
+- Lot numbers are unique in ERPNext. When two products share one, the second product's lot gets "-<code>" added
+  (7 lots on Dec 10). Lots at 0 lb are skipped.
+- "Reserved For" is only a note on the lot: no hold.
+- Oldest lot first: Stock Settings picks FIFO, and each lot is dated from its lot number (SD + YY + day of year).
+- A lot that reaches 0 lb is flagged Empty. The Empty Lots report asks to delete it, which turns the lot off
+  (lots with history can't be removed outright).
+- Committed to Orders shows lb on hand, lb on open orders and lb available per product. Order Lines shows
+  In Stock / Out of Stock / Shipped like the workbook's Availability column.
+- No BarTender export for now.
