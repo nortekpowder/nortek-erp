@@ -3,6 +3,7 @@
 Kept in code so dev and prod match and changes are reviewed in git.
 """
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from nortek_erp.nortek_product.code_parser import CHEMISTRY, COLOR, SURFACE
@@ -40,10 +41,7 @@ def get_custom_fields():
 			 "insert_after": "match_number", "in_standard_filter": 1, **ro},
 			{"fieldname": "short_code", "label": "Short Code", "fieldtype": "Data", "insert_after": "code_parsed",
 			 "search_index": 1, "in_standard_filter": 1, "description": "Color short code from the stock list, e.g. A004."},
-			{"fieldname": "nortek_product_type", "label": "Nortek Product Type", "fieldtype": "Select",
-			 "options": "\nStock\nBlanket\nCustom Stock\nDelete When Empty", "insert_after": "short_code",
-			 "in_standard_filter": 1},
-			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "nortek_product_type",
+			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "short_code",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
 		],
 		"Customer": [
@@ -69,6 +67,23 @@ def get_custom_fields():
 			{"fieldname": "nortek_source_key", "label": "Source Key", "fieldtype": "Data", "insert_after": "digit_id",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
 		],
+		# Lots (Tom, Dec 10): box breakdown and notes from the workbook's Inventory tab ("Reserved For" goes in
+		# the notes) and the empty-lot flag.
+		"Batch": [
+			{"fieldname": "nortek_lot_section", "label": "Nortek Lot", "fieldtype": "Section Break",
+			 "insert_after": "batch_qty"},
+			{"fieldname": "nortek_box_size", "label": "Box Size (lb)", "fieldtype": "Float",
+			 "insert_after": "nortek_lot_section"},
+			{"fieldname": "nortek_full_boxes", "label": "Full Boxes", "fieldtype": "Int", "insert_after": "nortek_box_size"},
+			{"fieldname": "nortek_partial_lb", "label": "Partial (lb)", "fieldtype": "Float",
+			 "insert_after": "nortek_full_boxes"},
+			{"fieldname": "nortek_lot_col", "fieldtype": "Column Break", "insert_after": "nortek_partial_lb"},
+			{"fieldname": "nortek_empty", "label": "Empty", "fieldtype": "Check", "insert_after": "nortek_lot_col",
+			 "read_only": 1, "no_copy": 1, "in_standard_filter": 1,
+			 "description": "Set when the lot reaches 0 lb. Delete it from the Empty Lots report."},
+			{"fieldname": "nortek_lot_note", "label": "Lot Notes", "fieldtype": "Small Text",
+			 "insert_after": "nortek_empty"},
+		],
 		"Address": [
 			{"fieldname": "nortek_source_key", "label": "Source Key", "fieldtype": "Data", "insert_after": "address_type",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
@@ -76,5 +91,14 @@ def get_custom_fields():
 	}
 
 
+# Fields that used to ship and were dropped. Tom (Dec 10): product types (Stock / Blanket / Custom Stock /
+# Delete When Empty) came from an old audit project and are dropped completely.
+REMOVED = [("Item", "nortek_product_type")]
+
+
 def apply():
 	create_custom_fields(get_custom_fields(), update=True)
+	for dt, fieldname in REMOVED:
+		name = frappe.db.get_value("Custom Field", {"dt": dt, "fieldname": fieldname})
+		if name:
+			frappe.delete_doc("Custom Field", name, ignore_permissions=True)

@@ -57,7 +57,9 @@ def _stock_uom():
 				ignore_permissions=True
 			)
 	# Lots (SD26106D...) are ERPNext Batches, which need batch tracking switched on.
-	_set_single("Stock Settings", {"stock_uom": STOCK_UOM, "enable_serial_and_batch_no_for_item": 1})
+	# Tom (Dec 10): suggest the oldest lot with stock first. Lots are dated by their lot number on load.
+	_set_single("Stock Settings", {"stock_uom": STOCK_UOM, "enable_serial_and_batch_no_for_item": 1,
+		"pick_serial_and_batch_based_on": "FIFO"})
 
 
 def _companies():

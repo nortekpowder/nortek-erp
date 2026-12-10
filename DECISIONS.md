@@ -44,3 +44,20 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 `setup/selling.py` hides the tax fields, taxes table, tax totals and tax breakup on both forms and their lines,
 and turns off every Sales Taxes and Charges Template (ERPNext's US setup had made "US ST 6%" the default).
 Any tax is handled in QuickBooks.
+## Phase 3: inventory and lots (Tom, Dec 10)
+- The Inventory tab's lots load as opening stock on the day of the load, at $0 cost (QuickBooks does the accounting).
+  Each lot keeps its lot number, box size, full boxes and partial lb. Code: `nortek_stock/opening.py`.
+- Product types (Stock / Blanket / Custom Stock / Delete When Empty) are dropped completely: they came from an old
+  audit project. The `nortek_product_type` field is removed.
+- Locations: a lot goes in the first bin its Location names. Near-misses are mapped in `LOCATION_ALIASES`, places
+  that aren't Digit bins become new bins (`NEW_BINS`), and anything else goes to UNASSIGNED. The workbook text is
+  kept in the lot's notes whenever it wasn't exactly one bin.
+- Lot numbers are unique in ERPNext. When two products share one, the second product's lot gets "-<code>" added
+  (7 lots on Dec 10). Lots at 0 lb are skipped.
+- "Reserved For" is only a note on the lot: no hold.
+- Oldest lot first: Stock Settings picks FIFO, and each lot is dated from its lot number (SD + YY + day of year).
+- A lot that reaches 0 lb is flagged Empty. The Empty Lots report asks to delete it, which turns the lot off
+  (lots with history can't be removed outright).
+- Committed to Orders shows lb on hand, lb on open orders and lb available per product. Order Lines shows
+  In Stock / Out of Stock / Shipped like the workbook's Availability column.
+- No BarTender export for now.

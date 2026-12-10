@@ -17,6 +17,8 @@ CARDS = [
 	("Past Due Lines", M + "past_due_lines"),
 	("Shipped This Month (lbs)", M + "shipped_lbs_this_month"),
 	("Open Returns", M + "open_returns"),
+	("Inventory (lbs)", M + "inventory_lbs"),
+	("Empty Lots", M + "empty_lots"),
 ]
 # Only the dollar tile is money. New Number Cards pick up the default currency, which would show counts and
 # pounds as "$ 0.00", so every other tile gets its currency cleared.
@@ -29,6 +31,9 @@ SHORTCUTS = [
 	("Customers", "DocType", "Customer", "List"),
 	("Products", "DocType", "Item", "List"),
 	("Returns", "DocType", "Return Claim", "List"),
+	("Committed to Orders", "Report", "Committed to Orders", ""),
+	("Lots", "DocType", "Batch", "List"),
+	("Empty Lots", "Report", "Empty Lots", ""),
 ]
 
 

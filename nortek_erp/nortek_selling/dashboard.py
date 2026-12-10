@@ -61,3 +61,16 @@ def shipped_lbs_this_month(filters=None):
 def open_returns(filters=None):
 	return {"value": frappe.db.count("Return Claim", {"status": "Open"}), "fieldtype": "Int",
 		"route": ["List", "Return Claim"], "route_options": {"status": "Open"}}
+
+
+@frappe.whitelist()
+def inventory_lbs(filters=None):
+	value = frappe.db.sql("select ifnull(sum(actual_qty), 0) from `tabBin`")[0][0]
+	return {"value": round(float(value), 1), "fieldtype": "Float", "route": ["query-report", "Committed to Orders"]}
+
+
+@frappe.whitelist()
+def empty_lots(filters=None):
+	"""Lots that reached 0 lb and are waiting to be deleted (Tom, Dec 10)."""
+	return {"value": frappe.db.count("Batch", {"nortek_empty": 1, "disabled": 0}), "fieldtype": "Int",
+		"route": ["query-report", "Empty Lots"]}
