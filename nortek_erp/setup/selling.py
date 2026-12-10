@@ -21,6 +21,15 @@ PRICE_TIERS = [
 	("Stock price: 5 lb tier", 0, 24.999, 11),
 ]
 
+# No sales tax on orders or delivery notes (Tom, Dec 10: "Remove everything tax related"; customers are
+# resale exempt and any tax is handled in QuickBooks). The tax fields are hidden and every sales tax
+# template is turned off, so ERPNext's default "US ST 6%" can't be added to an order.
+TAX_DOCTYPES = ("Sales Order", "Delivery Note")
+TAX_FIELDS = ("tax_id", "tax_category", "taxes_and_charges", "exempt_from_sales_tax", "taxes",
+	"base_total_taxes_and_charges", "total_taxes_and_charges", "other_charges_calculation",
+	"taxes_section", "sec_tax_breakup")
+TAX_ITEM_FIELDS = ("item_tax_template", "item_tax_rate")
+
 
 def apply():
 	make_property_setter("Sales Order", "naming_series", "options", SO_SERIES, "Text")
@@ -31,6 +40,19 @@ def apply():
 	make_property_setter("Sales Order", "delivery_date", "label", "Requested Ship Date", "Data")
 	_price_list()
 	_price_tiers()
+	_no_sales_tax()
+
+
+def _no_sales_tax():
+	for dt in TAX_DOCTYPES:
+		for child, fields in ((dt, TAX_FIELDS), (dt + " Item", TAX_ITEM_FIELDS)):
+			meta = frappe.get_meta(child)
+			for f in fields:
+				if meta.has_field(f):
+					make_property_setter(child, f, "hidden", 1, "Check")
+	for name in frappe.get_all("Sales Taxes and Charges Template",
+			filters={"disabled": 0}, or_filters={"is_default": 1}, pluck="name"):
+		frappe.db.set_value("Sales Taxes and Charges Template", name, {"disabled": 1, "is_default": 0})
 
 
 def _price_list():
