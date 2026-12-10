@@ -181,3 +181,17 @@ def test_lot_helpers():
 	assert resolve_location("11-1QC", bins) == ("R11-1 QC - NPCL", True)
 	assert resolve_location("", bins) == (UNASSIGNED, False)
 	assert resolve_location("NOWHERE", bins) == (UNASSIGNED, False)
+
+
+def test_opening_chunks_keep_a_product_together(monkeypatch):
+	import sys
+	import types
+
+	monkeypatch.setitem(sys.modules, "frappe", types.SimpleNamespace(utils=types.SimpleNamespace(nowdate=None)))
+	monkeypatch.setitem(sys.modules, "frappe.utils", sys.modules["frappe"].utils)
+	from nortek_erp.nortek_stock import opening
+
+	monkeypatch.setattr(opening, "CHUNK", 2)
+	rows = [("A", "B1", 1, "L1"), ("A", "B2", 1, "L2"), ("A", "B1", 1, "L3"), ("B", "B1", 1, "L4"), ("C", "B1", 1, "L5")]
+	chunks = list(opening._chunks(rows))
+	assert [[r[0] for r in c] for c in chunks] == [["A", "A", "A"], ["B", "C"]]

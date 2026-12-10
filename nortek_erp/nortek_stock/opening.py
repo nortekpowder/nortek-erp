@@ -84,28 +84,57 @@ def load_lots(records):
 		except Exception as e:
 			frappe.db.rollback()
 			res["errors"].append({"key": lot, "error": str(e)[:300]})
-	for i in range(0, len(to_post), CHUNK):
-		chunk = to_post[i:i + CHUNK]
+	for chunk in _chunks(to_post):
 		try:
 			_post(comp, chunk)
 			res["posted"] += len(chunk)
 			frappe.db.commit()
 		except Exception as e:
 			frappe.db.rollback()
-			res["errors"].append({"key": f"opening stock rows {i + 1}-{i + len(chunk)}", "error": str(e)[:500]})
+			res["errors"].append({"key": f"opening stock for {chunk[0][0]} to {chunk[-1][0]}", "error": str(e)[:500]})
 	return res
 
 
+def _chunks(rows):
+	"""About CHUNK rows per document, never splitting one product over two documents."""
+	chunk = []
+	for row in sorted(rows):
+		if len(chunk) >= CHUNK and chunk[-1][0] != row[0]:
+			yield chunk
+			chunk = []
+		chunk.append(row)
+	if chunk:
+		yield chunk
+
+
 def _post(comp, rows):
+	"""ERPNext only takes "Opening Stock" for a product and bin with no stock moves yet. Rows for one that already
+	has some (a re-run, or stock added on dev) go in as a plain Stock Reconciliation for that lot."""
+	moved = {(r.item_code, r.warehouse) for r in frappe.get_all("Stock Ledger Entry",
+		filters={"is_cancelled": 0, "item_code": ("in", list({r[0] for r in rows}))},
+		fields=["item_code", "warehouse"], distinct=True)}
+	opening = [r for r in rows if (r[0], r[1]) not in moved]
+	other = [r for r in rows if (r[0], r[1]) in moved]
+	for purpose, part in (("Opening Stock", opening), ("Stock Reconciliation", other)):
+		if part:
+			_reconcile(comp, purpose, part)
+
+
+def _difference_account(comp, purpose):
+	adjustment = frappe.get_cached_value("Company", comp, "stock_adjustment_account")
+	if purpose != "Opening Stock":
+		return adjustment
+	return frappe.db.get_value("Account", {"company": comp, "account_type": "Temporary", "is_group": 0}) or adjustment
+
+
+def _reconcile(comp, purpose, rows):
 	doc = frappe.get_doc({
-		"doctype": "Stock Reconciliation", "company": comp, "purpose": "Opening Stock",
+		"doctype": "Stock Reconciliation", "company": comp, "purpose": purpose,
 		"posting_date": nowdate(), "set_posting_time": 1, "remarks": REMARK,
-		"expense_account": frappe.db.get_value("Account", {"company": comp, "account_type": "Temporary",
-			"is_group": 0}) or frappe.get_cached_value("Company", comp, "stock_adjustment_account"),
+		"expense_account": _difference_account(comp, purpose),
 		"items": [{"item_code": item, "warehouse": wh, "qty": qty, "valuation_rate": 0,
 			"allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1, "batch_no": lot}
 			for item, wh, qty, lot in rows],
 	})
 	doc.insert(ignore_permissions=True)
 	doc.submit()
-	return doc.name
