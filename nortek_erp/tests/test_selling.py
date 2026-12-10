@@ -75,3 +75,17 @@ class TestSelling(IntegrationTestCase):
 		self.assertEqual(rows, [])
 		self.assertEqual(order_history._lots(["no-such-line"]), {})
 		self.assertTrue(frappe.db.exists("Report", "Order History"))
+
+	def test_no_sales_tax(self):
+		for dt in selling.TAX_DOCTYPES:
+			meta = frappe.get_meta(dt)
+			for f in ("taxes", "taxes_and_charges", "total_taxes_and_charges", "taxes_section"):
+				self.assertTrue(meta.get_field(f).hidden, f"{dt}.{f}")
+			self.assertTrue(frappe.get_meta(dt + " Item").get_field("item_tax_template").hidden)
+		# A default sales tax template (ERPNext's US setup makes "US ST 6%") gets turned off.
+		tpl = frappe.new_doc("Sales Taxes and Charges Template")
+		tpl.update({"name": "Nortek Test ST", "title": "Nortek Test ST", "is_default": 1, "disabled": 0})
+		tpl.db_insert()
+		selling.apply()
+		self.assertEqual(frappe.db.get_value("Sales Taxes and Charges Template", "Nortek Test ST",
+			["disabled", "is_default"]), (1, 0))

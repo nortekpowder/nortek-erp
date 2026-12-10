@@ -39,6 +39,11 @@ Newest first. Each entry gives the date, the decision, why, and who decided it.
 - Returns: `Return Claim` replaces the workbook's Returns tab. Claims keep their RMA numbers; a claim closes when Date Closed is entered.
 - Order Desk workspace (inspired by Tom's own ERP, not copied): tiles for open lines, backlog lbs and $, lines older than 14 days, past-due lines, lbs shipped this month and open returns, plus shortcuts. The Order Lines report is the line-level orders screen: a View filter (Open, Past Due, Drafts, Shipped, Cancelled, All) works like tabs, and one search box matches SO #, customer, PO, code or lot. Built in `setup/workspace.py` and rebuilt on every migrate.
 
+## No sales tax on orders (Tom, Dec 10)
+"Remove everything tax related from the sales orders", for sales orders and delivery notes (Tom picked both).
+`setup/selling.py` hides the tax fields, taxes table, tax totals and tax breakup on both forms and their lines,
+and turns off every Sales Taxes and Charges Template (ERPNext's US setup had made "US ST 6%" the default).
+Any tax is handled in QuickBooks.
 ## Phase 3: inventory and lots (Tom, Dec 10)
 - The Inventory tab's lots load as opening stock on the day of the load, at $0 cost (QuickBooks does the accounting).
   Each lot keeps its lot number, box size, full boxes and partial lb. Code: `nortek_stock/opening.py`.
