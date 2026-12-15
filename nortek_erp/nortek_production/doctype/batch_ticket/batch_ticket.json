@@ -1,0 +1,284 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-15 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Nortek Production",
+ "name": "Batch Ticket",
+ "links": [],
+ "states": [],
+ "field_order": [
+  "item_code",
+  "item_name",
+  "lot_no",
+  "column_break_1",
+  "status",
+  "rush",
+  "due_date",
+  "planned_qty",
+  "column_break_2",
+  "mixing_date",
+  "days_since_mixing",
+  "orders_section",
+  "orders",
+  "steps_section",
+  "steps",
+  "qc_section",
+  "qc_result",
+  "qc_sheet",
+  "column_break_3",
+  "qc_notes",
+  "finish_section",
+  "warehouse",
+  "finished_qty",
+  "column_break_4",
+  "completed_at",
+  "stock_entry",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "label": "Product Code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "item_name",
+   "label": "Description",
+   "fieldtype": "Data",
+   "fetch_from": "item_code.item_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "lot_no",
+   "label": "Lot No",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Typed in by hand from the lot program. Needed before the batch is completed."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "label": "Step",
+   "fieldtype": "Select",
+   "options": "Planned\nMixing\nQC\nExtruding\nGrinding\nComplete",
+   "default": "Planned",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "rush",
+   "label": "Rush",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "due_date",
+   "label": "Due Date",
+   "fieldtype": "Date",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "planned_qty",
+   "label": "Planned (lbs)",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mixing_date",
+   "label": "Mixing Started",
+   "fieldtype": "Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "days_since_mixing",
+   "label": "Days Since Mixing",
+   "fieldtype": "Int",
+   "read_only": 1
+  },
+  {
+   "fieldname": "orders_section",
+   "label": "Orders",
+   "fieldtype": "Section Break",
+   "description": "Leave empty when the batch is for stock."
+  },
+  {
+   "fieldname": "orders",
+   "label": "Sales Orders",
+   "fieldtype": "Table",
+   "options": "Batch Ticket Order"
+  },
+  {
+   "fieldname": "steps_section",
+   "label": "Steps",
+   "fieldtype": "Section Break",
+   "description": "Start and stop each step with the buttons at the top."
+  },
+  {
+   "fieldname": "steps",
+   "label": "Steps",
+   "fieldtype": "Table",
+   "options": "Batch Ticket Step"
+  },
+  {
+   "fieldname": "qc_section",
+   "label": "QC",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "qc_result",
+   "label": "QC Result",
+   "fieldtype": "Select",
+   "options": "\nPass\nFail",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "qc_sheet",
+   "label": "Scanned QC Sheet",
+   "fieldtype": "Attach",
+   "description": "Scan of the written QC sheet. Stored as a private file; the ERP never reads it."
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "qc_notes",
+   "label": "QC Notes",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "finish_section",
+   "label": "Finished",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "warehouse",
+   "label": "Shelf Location",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "description": "Where the finished lot goes into stock."
+  },
+  {
+   "fieldname": "finished_qty",
+   "label": "Finished (lbs)",
+   "fieldtype": "Float",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "completed_at",
+   "label": "Completed",
+   "fieldtype": "Datetime",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_entry",
+   "label": "Stock Entry",
+   "fieldtype": "Link",
+   "options": "Stock Entry",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "notes",
+   "label": "Notes",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "autoname": "BT-.YY.-.####",
+ "naming_rule": "Expression (old style)",
+ "permissions": [
+  {
+   "role": "Manufacturing User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Manufacturing Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "search_fields": "item_code,lot_no",
+ "title_field": "item_code",
+ "show_title_field_in_link": 0,
+ "track_changes": 1,
+ "make_attachments_public": 0
+}

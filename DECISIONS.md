@@ -61,3 +61,21 @@ Any tax is handled in QuickBooks.
 - Committed to Orders shows lb on hand, lb on open orders and lb available per product. Order Lines shows
   In Stock / Out of Stock / Shipped like the workbook's Availability column.
 - No BarTender export for now.
+
+## Phase 4: batch tickets and the production board (Tom, Dec 15)
+- One `Batch Ticket` per batch, for one product code. It can list the sales orders it's for, or none (made for stock).
+  Not an ERPNext Work Order, since those need a BOM and formulas never go in the ERP.
+- Lot numbers are assigned in Nortek's lot program, outside the ERP. They are typed in by hand (uppercased, one
+  ticket per lot) and never generated.
+- Steps run in order: Planned → Mixing → QC → Extruding → Grinding → Complete. Start Step / Stop Step record the start
+  and stop time, who worked it, notes, and the starting and finish weight of each step. A new step's starting weight
+  defaults to the last step's finish weight. Status only moves through these buttons; dragging a card on the board
+  is refused so no step is skipped.
+- QC: Pass/Fail, notes, and a scanned QC sheet uploaded as a private attachment. Nothing reads or parses the sheet
+  (formula rule). Assumption, not yet confirmed by Tom: a batch marked Fail can't be completed until it is changed to Pass.
+- Complete needs the lot number, a shelf location and the Grinding finish weight. It creates the lot if needed
+  (dated the mixing day) and receives the finished lb into that shelf location at $0 with a Material Receipt.
+- Production Board: a Kanban board on status with a column per step; cards show product, lot, rush, due date,
+  days since mixing and planned lbs. Days since mixing is refreshed daily. Order Desk tiles: batches in production,
+  rush batches, overdue batches.
+- No history from the Order Tracker: production starts fresh.

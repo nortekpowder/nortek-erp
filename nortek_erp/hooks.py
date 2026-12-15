@@ -47,6 +47,9 @@ doctype_js = {
 # scheduler_events and overrides are added in later phases.
 
 scheduler_events = {
-	"daily": ["nortek_erp.nortek_selling.doctype.return_claim.return_claim.refresh_days_open"],
+	"daily": [
+		"nortek_erp.nortek_selling.doctype.return_claim.return_claim.refresh_days_open",
+		"nortek_erp.nortek_production.doctype.batch_ticket.batch_ticket.refresh_days_since_mixing",
+	],
 	"hourly": ["nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
 }

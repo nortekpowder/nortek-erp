@@ -1,0 +1,90 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-15 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Nortek Production",
+ "name": "Batch Ticket Step",
+ "links": [],
+ "states": [],
+ "field_order": [
+  "step",
+  "started_at",
+  "stopped_at",
+  "crew",
+  "start_weight",
+  "finish_weight",
+  "hours",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "step",
+   "label": "Step",
+   "fieldtype": "Select",
+   "options": "Mixing\nQC\nExtruding\nGrinding",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "started_at",
+   "label": "Started",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "stopped_at",
+   "label": "Stopped",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "crew",
+   "label": "Worked By",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "start_weight",
+   "label": "Start Weight (lb)",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "finish_weight",
+   "label": "Finish Weight (lb)",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "hours",
+   "label": "Hours",
+   "fieldtype": "Float",
+   "read_only": 1,
+   "precision": "2",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "notes",
+   "label": "Notes",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}
