@@ -1,0 +1,78 @@
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
+
+from nortek_erp.nortek_production import dashboard
+from nortek_erp.nortek_production.doctype.batch_ticket.batch_ticket import days_since
+from nortek_erp.setup import install, production
+
+ITEM = "P9SB9903"
+
+
+def new_ticket(**kw):
+	return frappe.get_doc({"doctype": "Batch Ticket", "item_code": ITEM, "planned_qty": 500, **kw}).insert(
+		ignore_permissions=True)
+
+
+class TestBatchTicket(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		install.after_migrate()
+		if not frappe.db.exists("Item", ITEM):
+			frappe.get_doc({"doctype": "Item", "item_code": ITEM, "item_name": "Batch test black", "stock_uom": "lbs",
+				"is_stock_item": 1, "has_batch_no": 1}).insert(ignore_permissions=True)
+
+	def test_steps_in_order_with_weights(self):
+		t = new_ticket(rush=1)
+		self.assertEqual(t.status, "Planned")
+		self.assertFalse(t.lot_no)  # never assigned automatically
+		self.assertEqual(t.start_step(crew="Mike"), "Mixing")
+		self.assertEqual(t.steps[0].start_weight, 500)  # starts from the planned lbs
+		self.assertEqual(str(t.mixing_date), today())
+		self.assertRaises(frappe.ValidationError, t.start_step)  # Mixing still running
+		t.stop_step(finish_weight=498, notes="ok")
+		self.assertEqual(t.start_step(), "QC")
+		self.assertEqual(t.steps[1].start_weight, 498)  # last step's finish weight carries over
+		self.assertEqual(t.steps[1].crew, "Mike")
+		t.stop_step(finish_weight=497, qc_result="Pass")
+		self.assertEqual(t.qc_result, "Pass")
+		self.assertEqual(t.start_step(start_weight=490), "Extruding")
+		self.assertEqual(t.steps[2].start_weight, 490)  # typed weight wins
+		t.stop_step(finish_weight=470)
+		self.assertEqual(t.start_step(), "Grinding")
+		self.assertRaises(frappe.ValidationError, t.complete)  # Grinding not stopped yet
+		t.stop_step(finish_weight=465)
+		self.assertIsNone(t.next_step())
+		self.assertRaises(frappe.ValidationError, t.start_step)
+		self.assertTrue(all(r.hours is not None for r in t.steps))
+		# Complete needs a hand-typed lot and a shelf location.
+		self.assertRaises(frappe.ValidationError, t.complete)
+		self.assertRaises(frappe.ValidationError, t.complete, lot_no="sd26349a ")
+		self.assertEqual(frappe.db.get_value("Batch Ticket", t.name, "status"), "Grinding")
+
+	def test_status_cannot_be_dragged(self):
+		t = new_ticket()
+		t.status = "Complete"
+		self.assertRaises(frappe.ValidationError, t.save)
+
+	def test_lot_typed_by_hand(self):
+		t = new_ticket(lot_no=" sd26349b ")
+		self.assertEqual(t.lot_no, "SD26349B")
+		self.assertRaises(frappe.ValidationError, new_ticket, lot_no="SD26349B")  # one ticket per lot
+
+	def test_days_since_mixing(self):
+		self.assertIsNone(days_since(None))
+		self.assertEqual(days_since(add_days(today(), -3)), 3)
+		self.assertEqual(days_since(add_days(today(), -3), add_days(today(), -1)), 2)
+
+	def test_board_and_tiles(self):
+		board = frappe.get_doc("Kanban Board", production.BOARD)
+		self.assertEqual([c.column_name for c in board.columns], [c for c, _ in production.COLUMNS])
+		self.assertEqual(board.field_name, "status")
+		production.apply()  # idempotent
+		self.assertEqual(len(frappe.get_doc("Kanban Board", production.BOARD).columns), len(production.COLUMNS))
+		new_ticket(rush=1, due_date=add_days(today(), -1))
+		self.assertGreaterEqual(dashboard.rush_batches()["value"], 1)
+		self.assertGreaterEqual(dashboard.overdue_batches()["value"], 1)
+		self.assertGreaterEqual(dashboard.batches_in_production()["value"], 1)

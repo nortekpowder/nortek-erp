@@ -8,6 +8,7 @@ import frappe
 WORKSPACE = "Order Desk"
 MODULE = "Nortek Selling"
 M = "nortek_erp.nortek_selling.dashboard."
+P = "nortek_erp.nortek_production.dashboard."
 CARDS = [
 	# label, method
 	("Open Lines", M + "open_lines"),
@@ -19,6 +20,9 @@ CARDS = [
 	("Open Returns", M + "open_returns"),
 	("Inventory (lbs)", M + "inventory_lbs"),
 	("Empty Lots", M + "empty_lots"),
+	("Batches in Production", P + "batches_in_production"),
+	("Rush Batches", P + "rush_batches"),
+	("Overdue Batches", P + "overdue_batches"),
 ]
 # Only the dollar tile is money. New Number Cards pick up the default currency, which would show counts and
 # pounds as "$ 0.00", so every other tile gets its currency cleared.
@@ -34,6 +38,9 @@ SHORTCUTS = [
 	("Committed to Orders", "Report", "Committed to Orders", ""),
 	("Lots", "DocType", "Batch", "List"),
 	("Empty Lots", "Report", "Empty Lots", ""),
+	("New Batch Ticket", "DocType", "Batch Ticket", "New"),
+	("Production Board", "DocType", "Batch Ticket", "Kanban"),
+	("Batch Tickets", "DocType", "Batch Ticket", "List"),
 ]
 
 
@@ -59,7 +66,8 @@ def apply():
 		"label": WORKSPACE, "title": WORKSPACE, "module": MODULE, "public": 1, "icon": "sell",
 		"content": json.dumps(content),
 		"number_cards": [{"number_card_name": label, "label": label} for label, _ in CARDS],
-		"shortcuts": [{"label": label, "type": t, "link_to": link, "doc_view": view}
+		"shortcuts": [{"label": label, "type": t, "link_to": link, "doc_view": view,
+			**({"kanban_board": "Production Board"} if view == "Kanban" else {})}
 			for label, t, link, view in SHORTCUTS],
 	}
 	if frappe.db.exists("Workspace", WORKSPACE):
