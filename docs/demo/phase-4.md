@@ -38,5 +38,12 @@ Site: nortek-dev.frappe.cloud. Everything here is on dev only.
 
 A QC Fail doesn't block completing a batch.
 
+## 6. Send an order to production
+1. Start a **New Sales Order**. The blue note says which number it will get (e.g. SO2931).
+2. Add a custom color line and a stock color line, save.
+3. Click **Send to Production** under the items table. The custom line is ticked; untick or tick lines as needed.
+4. Click **Make batch tickets**. Each line now shows its **Batch Ticket**, and the ticket is in **Planned** with no lot.
+5. Click Send to Production again: lines that already have a ticket aren't offered.
+
 ## Questions for sign-off
 - Anything else on the ticket or the board cards?

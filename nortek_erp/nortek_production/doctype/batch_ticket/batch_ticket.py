@@ -26,6 +26,12 @@ class BatchTicket(Document):
 		self.mixing_date = getdate(mixing.started_at) if mixing else None
 		self.days_since_mixing = days_since(self.mixing_date, self.completed_at)
 
+	def on_trash(self):
+		# The order line can be sent to production again.
+		for row in self.orders:
+			if row.so_detail:
+				frappe.db.set_value("Sales Order Item", row.so_detail, "nortek_batch_ticket", None)
+
 	def _guard_status(self):
 		# Status only moves through Start Step / Complete, so a drag on the board can't skip a step or put
 		# a lot into stock without a receipt.

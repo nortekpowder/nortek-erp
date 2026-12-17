@@ -92,3 +92,37 @@ class TestBatchTicket(IntegrationTestCase):
 		order_lines.flag_custom(stock, [])
 		self.assertEqual(stock.needs_lot, 0)  # only custom colors are flagged
 		self.assertIn("batch_ticket", [c["fieldname"] for c in order_lines.execute({"view": "Needs Batch Ticket"})[0]])
+
+	def test_send_order_lines_to_production(self):
+		from nortek_erp.nortek_production import api
+
+		customer = frappe.get_all("Customer", pluck="name", limit=1)
+		if not customer:
+			customer = [frappe.get_doc({"doctype": "Customer", "customer_name": "Batch Test Co"}).insert().name]
+		so = frappe.get_doc({"doctype": "Sales Order", "customer": customer[0], "transaction_date": today(),
+			"delivery_date": add_days(today(), 7), "company": frappe.get_all("Company", pluck="name", limit=1)[0]
+			if frappe.get_all("Company", limit=1) else None,
+			"items": [{"item_code": ITEM, "qty": 300, "rate": 10, "delivery_date": add_days(today(), 5)},
+				{"item_code": ITEM, "qty": 50, "rate": 10, "delivery_date": add_days(today(), 9)}]})
+		if not so.company:
+			return  # CI site has no company; checked on dev
+		so.insert()
+		first, second = so.items[0].name, so.items[1].name
+		res = api.send_to_production(so.name, [first])
+		self.assertEqual(len(res["made"]), 1)
+		t = frappe.get_doc("Batch Ticket", res["made"][0]["batch_ticket"])
+		self.assertEqual((t.item_code, t.planned_qty, t.status, t.lot_no), (ITEM, 300, "Planned", None))
+		self.assertEqual(str(t.due_date), add_days(today(), 5))
+		self.assertEqual((t.orders[0].sales_order, t.orders[0].so_detail), (so.name, first))
+		self.assertEqual(frappe.db.get_value("Sales Order Item", first, "nortek_batch_ticket"), t.name)
+		# No duplicate for the same line; another line of the same color gets its own batch.
+		res = api.send_to_production(so.name, [first, second])
+		self.assertEqual((len(res["made"]), len(res["skipped"])), (1, 1))
+		# Deleting the ticket frees the line again.
+		t.delete()
+		self.assertFalse(frappe.db.get_value("Sales Order Item", first, "nortek_batch_ticket"))
+
+	def test_next_so_number(self):
+		from nortek_erp.nortek_production import api
+
+		self.assertRegex(api.next_so_number(), r"^SO\d+$")

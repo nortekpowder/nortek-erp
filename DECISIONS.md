@@ -94,3 +94,12 @@ Any tax is handled in QuickBooks.
 - `refresh_inventory(file_name)` sets every lot to match the STOCK tab of an uploaded inventory file: lbs per shelf
   (Stock Reconciliation at $0) and box counts. Lots not in the file go to 0, except lots made by batch tickets.
 - The prod guard now checks Frappe Cloud's internal site name too (erpnext-ekc-hlx.v.frappe.cloud).
+
+## Send order lines to production (Tom, Dec 17)
+- Sales order numbers keep the SO series (SO2931 next); a new, unsaved order shows which number it will get.
+- "Send to Production" is under the order's items table and works per line: a dialog lists the lines without a batch
+  ticket (custom colors, or the lines ticked in the table, are pre-selected). Each picked line gets its own Planned
+  batch ticket: same product, planned lbs = line qty, due date = line's requested ship date, linked to the order
+  line. The lot stays blank until someone types it and starts Mixing.
+- A line is never sent twice (the line keeps its Batch Ticket). The same color can have several batches at once.
+  Deleting a ticket frees the line.
