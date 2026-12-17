@@ -30,6 +30,13 @@ Site: nortek-dev.frappe.cloud. Everything here is on dev only.
 3. Dragging a card to another column is refused: open the ticket and use the buttons, so no step gets skipped.
 4. The Order Desk tiles **Batches in Production**, **Rush Batches** and **Overdue Batches** count the open tickets.
 
+## 5. Custom orders waiting on a batch
+1. Open **Order Lines** and pick the view **Needs Batch Ticket**.
+2. Open Custom Color lines with no lot show in orange: "No lot yet", and "No batch ticket" until a ticket lists the order.
+3. Make a batch ticket for that product and add the order under **Orders**. The line shows the ticket and its step, still orange.
+4. Type the lot number on the ticket. The line turns normal, shows the lot, and drops off the Needs Batch Ticket view.
+
+A QC Fail doesn't block completing a batch.
+
 ## Questions for sign-off
-- Should a batch that fails QC be blocked from completing until it is changed to Pass (how it works now)?
 - Anything else on the ticket or the board cards?

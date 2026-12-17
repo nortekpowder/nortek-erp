@@ -72,10 +72,13 @@ Any tax is handled in QuickBooks.
   defaults to the last step's finish weight. Status only moves through these buttons; dragging a card on the board
   is refused so no step is skipped.
 - QC: Pass/Fail, notes, and a scanned QC sheet uploaded as a private attachment. Nothing reads or parses the sheet
-  (formula rule). Assumption, not yet confirmed by Tom: a batch marked Fail can't be completed until it is changed to Pass.
+  (formula rule). A QC Fail does not block completing the batch (Tom, Dec 17).
 - Complete needs the lot number, a shelf location and the Grinding finish weight. It creates the lot if needed
   (dated the mixing day) and receives the finished lb into that shelf location at $0 with a Material Receipt.
 - Production Board: a Kanban board on status with a column per step; cards show product, lot, rush, due date,
   days since mixing and planned lbs. Days since mixing is refreshed daily. Order Desk tiles: batches in production,
   rush batches, overdue batches.
 - No history from the Order Tracker: production starts fresh.
+- Custom orders without a lot (Tom, Dec 17): an open Custom Color order line with no lot yet shows orange in Order
+  Lines ("No lot yet" / "No batch ticket"). It clears automatically once a batch ticket for that product lists the order
+  and has its lot number typed in. Order Lines has a "Needs Batch Ticket" view of these lines.

@@ -98,8 +98,6 @@ class BatchTicket(Document):
 			frappe.throw(_("Finish the Grinding step before completing the batch."))
 		if not flt(grinding.finish_weight):
 			frappe.throw(_("Enter the Grinding finish weight first."))
-		if self.qc_result == "Fail":
-			frappe.throw(_("QC is marked Fail. Change it to Pass after rework before completing."))
 		if not self.lot_no:
 			frappe.throw(_("Type in the lot number first."))
 		if not self.warehouse:

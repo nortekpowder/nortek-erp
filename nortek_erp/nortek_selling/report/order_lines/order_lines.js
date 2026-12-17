@@ -1,7 +1,7 @@
 frappe.query_reports["Order Lines"] = {
 	filters: [
 		{ fieldname: "view", label: __("View"), fieldtype: "Select", default: "Open",
-		  options: ["Open", "Past Due", "Drafts", "Shipped", "Cancelled", "All"].join("\n") },
+		  options: ["Open", "Past Due", "Needs Batch Ticket", "Drafts", "Shipped", "Cancelled", "All"].join("\n") },
 		{ fieldname: "search", label: __("Search SO, customer, PO, code or lot"), fieldtype: "Data" },
 		{ fieldname: "customer", label: __("Customer"), fieldtype: "Link", options: "Customer" },
 	],
@@ -14,6 +14,12 @@ frappe.query_reports["Order Lines"] = {
 		if (column.fieldname === "availability" && data && data.availability) {
 			const color = { "In Stock": "green", "Out of Stock": "red", Shipped: "gray" }[data.availability];
 			value = `<span style="color: var(--${color}-600)">${value}</span>`;
+		}
+		// Custom order with no lot yet: no batch ticket has been made for it (Tom, Dec 17).
+		if (data && data.needs_lot && ["sales_order", "item_code", "lot", "batch_ticket"].includes(column.fieldname)) {
+			const text = column.fieldname === "lot" ? __("No lot yet")
+				: column.fieldname === "batch_ticket" && !data.batch_ticket ? __("No batch ticket") : value;
+			value = `<span style="color: var(--orange-600); font-weight: 600">${text}</span>`;
 		}
 		return value;
 	},
