@@ -61,6 +61,12 @@ def get_custom_fields():
 			{"fieldname": "nortek_ship_via", "label": "Ship Via", "fieldtype": "Data", "insert_after": "po_date",
 			 "fetch_from": "customer.preferred_ship_via", "fetch_if_empty": 1, "in_standard_filter": 1},
 		],
+		# Tom (Dec 17): each order line can be sent to production; the line keeps its batch ticket.
+		"Sales Order Item": [
+			{"fieldname": "nortek_batch_ticket", "label": "Batch Ticket", "fieldtype": "Link",
+			 "options": "Batch Ticket", "insert_after": "delivery_date", "read_only": 1, "allow_on_submit": 1,
+			 "no_copy": 1, "in_list_view": 1, "columns": 1},
+		],
 		"Contact": [
 			{"fieldname": "digit_id", "label": "Digit ID", "fieldtype": "Data", "insert_after": "company_name",
 			 "unique": 1, "no_copy": 1, "read_only": 1, "hidden": 1},
