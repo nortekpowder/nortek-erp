@@ -172,6 +172,10 @@ def sync_lots(records, keep=()):
 	for rec in records:
 		lot = rec["batch_id"]
 		try:
+			# A lot number two products shared was loaded as "<lot>-<code>" for the second one; use that lot.
+			other = frappe.db.get_value("Batch", lot, "item")
+			if other and other.upper() != rec["item"].upper() and frappe.db.exists("Batch", f"{lot}-{rec['item']}"):
+				lot = frappe.db.get_value("Batch", f"{lot}-{rec['item']}", "name")
 			if not frappe.db.exists("Item", rec["item"]):
 				raise frappe.ValidationError(f"product {rec['item']} isn't in the catalog")
 			notes = list(rec.get("notes") or [])
