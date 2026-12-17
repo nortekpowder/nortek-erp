@@ -76,3 +76,19 @@ class TestBatchTicket(IntegrationTestCase):
 		self.assertGreaterEqual(dashboard.rush_batches()["value"], 1)
 		self.assertGreaterEqual(dashboard.overdue_batches()["value"], 1)
 		self.assertGreaterEqual(dashboard.batches_in_production()["value"], 1)
+
+	def test_custom_line_flag(self):
+		from nortek_erp.nortek_selling.report.order_lines import order_lines
+
+		row = frappe._dict(item_group="Custom Color", docstatus=1, left_to_ship=50, lot="")
+		order_lines.flag_custom(row, [])
+		self.assertEqual((row.needs_lot, row.batch_ticket), (1, ""))
+		ticket = frappe._dict(name="BT-26-0009", status="Mixing", lot_no=None)
+		order_lines.flag_custom(row, [ticket])
+		self.assertEqual((row.needs_lot, row.batch_ticket), (1, "BT-26-0009 (Mixing)"))  # still no lot
+		order_lines.flag_custom(row, [frappe._dict(ticket, lot_no="SD26351A")])
+		self.assertEqual((row.needs_lot, row.lot), (0, "SD26351A"))
+		stock = frappe._dict(item_group="Stock Color", docstatus=1, left_to_ship=50, lot="")
+		order_lines.flag_custom(stock, [])
+		self.assertEqual(stock.needs_lot, 0)  # only custom colors are flagged
+		self.assertIn("batch_ticket", [c["fieldname"] for c in order_lines.execute({"view": "Needs Batch Ticket"})[0]])
