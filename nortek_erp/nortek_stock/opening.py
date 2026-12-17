@@ -163,7 +163,8 @@ def sync_lots(records, keep=()):
 	by a batch ticket and the lots in `keep`.
 	"""
 	res = {"created": 0, "updated": 0, "unchanged": 0, "errors": [], "set": 0, "zeroed": 0, "unassigned": 0,
-		"kept": []}
+		"kept": [], "other_product": []}
+	failed = set()
 	comp = company()
 	bins = ensure_bins(comp)
 	target = {}
@@ -174,6 +175,7 @@ def sync_lots(records, keep=()):
 			if not frappe.db.exists("Item", rec["item"]):
 				raise frappe.ValidationError(f"product {rec['item']} isn't in the catalog")
 			notes = list(rec.get("notes") or [])
+			places = []
 			for p in rec["places"]:
 				wh, exact = resolve_location(p["location"], bins)
 				if wh == UNASSIGNED:
@@ -181,7 +183,7 @@ def sync_lots(records, keep=()):
 					res["unassigned"] += 1
 				if not exact:
 					notes.append(f"Location on the workbook: {p['location'] or '(blank)'}")
-				target[(lot, wh)] = round(target.get((lot, wh), 0) + p["qty"], 3)
+				places.append((wh, p["qty"]))
 			values = {
 				"manufacturing_date": rec.get("manufacturing_date"),
 				"nortek_box_size": rec.get("box_size"),
@@ -192,8 +194,13 @@ def sync_lots(records, keep=()):
 			}
 			if frappe.db.exists("Batch", lot):
 				doc = frappe.get_doc("Batch", lot)
-				if doc.item != rec["item"]:
-					raise frappe.ValidationError(f"lot already belongs to {doc.item}")
+				lot = doc.name  # lot numbers match whatever the letter case
+				if doc.item.upper() != rec["item"].upper():
+					# The file lists the lot under another product: keep the lot's product, say so.
+					res["other_product"].append({"lot": lot, "in_erp": doc.item, "in_file": rec["item"]})
+					values["nortek_lot_note"] = "\n".join(filter(None, [values["nortek_lot_note"],
+						f"Inventory file lists it under {rec['item']}"]))
+				rec = dict(rec, item=doc.item)
 				doc.update(values)
 				doc.save(ignore_permissions=True)
 				res["updated"] += 1
@@ -204,13 +211,14 @@ def sync_lots(records, keep=()):
 			if values["manufacturing_date"]:
 				frappe.db.set_value("Batch", lot, "creation", f"{values['manufacturing_date']} 00:00:00",
 					update_modified=False)
+			for wh, qty in places:
+				target[(lot, wh)] = round(target.get((lot, wh), 0) + qty, 3)
 			items[lot] = rec["item"]
 			frappe.db.commit()
 		except Exception as e:
 			frappe.db.rollback()
 			res["errors"].append({"key": lot, "error": str(e)[:300]})
-			for key in [k for k in target if k[0] == lot]:
-				del target[key]
+			failed.add(lot.upper())
 
 	in_file = {lot for lot, _ in target}
 	from_tickets = set(frappe.get_all("Batch Ticket", filters={"lot_no": ("is", "set")}, pluck="lot_no"))
@@ -218,7 +226,7 @@ def sync_lots(records, keep=()):
 	for (lot, wh), qty in lot_balances().items():
 		if (lot, wh) in target or qty == 0:
 			continue
-		if lot not in in_file and (lot in from_tickets or lot in keep):
+		if lot not in in_file and (lot in from_tickets or lot in keep or lot.upper() in failed):
 			res["kept"].append(lot)
 			continue
 		item = items.get(lot) or frappe.db.get_value("Batch", lot, "item")
