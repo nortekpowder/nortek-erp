@@ -285,14 +285,18 @@ def _snapshot(doc):
 
 
 @frappe.whitelist(methods=["POST"])
-def refresh_inventory(file_name, prod_go_ahead=None, prod_go_ahead_confirm=None):
-	"""Set every lot to match the STOCK tab of an uploaded inventory file (Tom, Dec 17). Background job; poll
-	refresh_status. Lots made by batch tickets are left alone."""
+def refresh_inventory(file_name=None, rows=None, prod_go_ahead=None, prod_go_ahead_confirm=None):
+	"""Set every lot to match the STOCK tab of an inventory file (Tom, Dec 17): an uploaded File, or its rows as a
+	JSON list (CODE at index 2, Lot No 4, Qty Stock 5, Box Size 6, Full Box 7, Partial 8, Location 9, CUSTOMER 10,
+	NOTES 11). Background job; poll refresh_status. Lots made by batch tickets are left alone."""
 	frappe.only_for("System Manager")
 	_refuse_prod(prod_go_ahead, prod_go_ahead_confirm)
-	frappe.get_doc("File", file_name)
+	if isinstance(rows, str):
+		rows = json.loads(rows)
+	if not rows:
+		frappe.get_doc("File", file_name)
 	frappe.cache.set_value(STOCK_STATUS_KEY, {"state": "queued", "file": file_name})
-	frappe.enqueue(run_inventory_refresh, queue="long", timeout=3600, file_name=file_name)
+	frappe.enqueue(run_inventory_refresh, queue="long", timeout=3600, file_name=file_name, rows=rows)
 	return {"state": "queued"}
 
 
@@ -302,15 +306,21 @@ def refresh_status():
 	return frappe.cache.get_value(STOCK_STATUS_KEY)
 
 
-def run_inventory_refresh(file_name):
-	from nortek_erp.nortek_migration.workbook import build_stock
+def run_inventory_refresh(file_name=None, rows=None):
+	import collections
+
+	from nortek_erp.nortek_migration.workbook import STOCK_COLS, build_stock, lot_records
 	from nortek_erp.nortek_stock.opening import sync_lots
 	from nortek_erp.nortek_stock.stock_hooks import flag_empty_lots
 
 	status = {"state": "running", "file": file_name}
 	frappe.cache.set_value(STOCK_STATUS_KEY, status)
 	try:
-		records, report = build_stock(frappe.get_doc("File", file_name).get_full_path())
+		if rows:
+			report = collections.defaultdict(list)
+			records = lot_records(rows, STOCK_COLS, report)
+		else:
+			records, report = build_stock(frappe.get_doc("File", file_name).get_full_path())
 		status["lots_in_file"] = len(records)
 		status["lbs_in_file"] = round(sum(p["qty"] for r in records for p in r["places"]), 3)
 		status["report"] = {k: v for k, v in report.items()}
