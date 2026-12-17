@@ -14,6 +14,14 @@ ALLOWED = {"Customer", "Contact", "Address", "Item", "Warehouse", "Sales Person"
 
 
 PROD_SITE = "nortekpowder.v.frappe.cloud"
+# Frappe Cloud's own name for the prod site; frappe.local.site is this, not the domain.
+PROD_SITES = {PROD_SITE, "erpnext-ekc-hlx.v.frappe.cloud"}
+STOCK_STATUS_KEY = "nortek_inventory_refresh"
+
+
+def _refuse_prod(go_ahead, confirm):
+	if frappe.local.site in PROD_SITES and not (go_ahead == confirm and go_ahead in PROD_SITES):
+		frappe.throw("Refusing to load into prod without Tom's go-ahead (site name typed twice).")
 STATUS_KEY = "nortek_workbook_import"
 # Load order matters: terms and reps before customers, customers before addresses and contacts.
 WORKBOOK_ORDER = [("Payment Terms Template", "template_name"), ("Sales Person", "sales_person_name"),
@@ -37,8 +45,7 @@ def import_workbook(file_name, prod_go_ahead=None, prod_go_ahead_confirm=None):
 	which is only done with Tom's explicit go-ahead.
 	"""
 	frappe.only_for("System Manager")
-	if frappe.local.site == PROD_SITE and not (prod_go_ahead == prod_go_ahead_confirm == PROD_SITE):
-		frappe.throw("Refusing to import into prod without Tom's go-ahead (site name typed twice).")
+	_refuse_prod(prod_go_ahead, prod_go_ahead_confirm)
 	frappe.get_doc("File", file_name)  # must exist
 	frappe.cache.set_value(STATUS_KEY, {"state": "queued", "file": file_name})
 	frappe.enqueue(run_workbook_import, queue="long", timeout=3600, file_name=file_name, user=frappe.session.user)
@@ -275,3 +282,56 @@ def _snapshot(doc):
 				if ck not in _META and not ck.startswith("_")} for r in v]
 		out[k] = v
 	return frappe.as_json(out)
+
+
+@frappe.whitelist(methods=["POST"])
+def refresh_inventory(file_name=None, rows=None, prod_go_ahead=None, prod_go_ahead_confirm=None):
+	"""Set every lot to match the STOCK tab of an inventory file (Tom, Dec 17): an uploaded File, or its rows as a
+	JSON list (CODE at index 2, Lot No 4, Qty Stock 5, Box Size 6, Full Box 7, Partial 8, Location 9, CUSTOMER 10,
+	NOTES 11). Background job; poll refresh_status. Lots made by batch tickets are left alone."""
+	frappe.only_for("System Manager")
+	_refuse_prod(prod_go_ahead, prod_go_ahead_confirm)
+	if isinstance(rows, str):
+		rows = json.loads(rows)
+	if not rows:
+		frappe.get_doc("File", file_name)
+	frappe.cache.set_value(STOCK_STATUS_KEY, {"state": "queued", "file": file_name})
+	frappe.enqueue(run_inventory_refresh, queue="long", timeout=3600, file_name=file_name, rows=rows)
+	return {"state": "queued"}
+
+
+@frappe.whitelist()
+def refresh_status():
+	frappe.only_for("System Manager")
+	return frappe.cache.get_value(STOCK_STATUS_KEY)
+
+
+def run_inventory_refresh(file_name=None, rows=None):
+	import collections
+
+	from nortek_erp.nortek_migration.workbook import STOCK_COLS, build_stock, lot_records
+	from nortek_erp.nortek_stock.opening import sync_lots
+	from nortek_erp.nortek_stock.stock_hooks import flag_empty_lots
+
+	status = {"state": "running", "file": file_name}
+	frappe.cache.set_value(STOCK_STATUS_KEY, status)
+	try:
+		if rows:
+			report = collections.defaultdict(list)
+			records = lot_records(rows, STOCK_COLS, report)
+		else:
+			records, report = build_stock(frappe.get_doc("File", file_name).get_full_path())
+		status["lots_in_file"] = len(records)
+		status["lbs_in_file"] = round(sum(p["qty"] for r in records for p in r["places"]), 3)
+		status["report"] = {k: v for k, v in report.items()}
+		res = sync_lots(records)
+		flag_empty_lots()
+		res["errors_sample"] = res["errors"][:20]
+		res["errors"] = len(res["errors"])
+		status.update(res, state="done")
+	except Exception:
+		status["state"] = "failed"
+		status["error"] = frappe.get_traceback()[-2000:]
+		frappe.log_error(title="Nortek inventory refresh")
+	frappe.cache.set_value(STOCK_STATUS_KEY, status)
+	return status

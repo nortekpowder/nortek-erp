@@ -17,6 +17,8 @@ fixtures = [
 after_install = "nortek_erp.setup.install.after_migrate"
 after_migrate = "nortek_erp.setup.install.after_migrate"
 
+BOXES = "nortek_erp.nortek_stock.boxes.track_boxes"
+
 doc_events = {
 	"Item": {
 		"before_validate": "nortek_erp.nortek_product.item_hooks.set_default_group",
@@ -25,12 +27,12 @@ doc_events = {
 	"Sales Order": {"validate": "nortek_erp.nortek_selling.sales_order.warn_past_due"},
 	"Delivery Note": {
 		"before_submit": "nortek_erp.nortek_selling.sales_order.block_past_due_shipment",
-		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
-		"on_cancel": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+		"on_submit": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
+		"on_cancel": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
 	},
 	"Stock Entry": {
-		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
-		"on_cancel": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",
+		"on_submit": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
+		"on_cancel": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
 	},
 	"Stock Reconciliation": {
 		"on_submit": "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots",

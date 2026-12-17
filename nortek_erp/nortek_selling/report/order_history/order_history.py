@@ -28,7 +28,7 @@ def _columns():
 		{"fieldname": "sales_order", "label": _("SO #"), "fieldtype": "Link", "options": "Sales Order", "width": 90},
 		{"fieldname": "customer", "label": _("Customer"), "fieldtype": "Link", "options": "Customer", "width": 200},
 		{"fieldname": "po_no", "label": _("Customer PO"), "fieldtype": "Data", "width": 110},
-		{"fieldname": "item_code", "label": _("Product Code"), "fieldtype": "Link", "options": "Item", "width": 110},
+		{"fieldname": "item_code", "label": _("Product Code"), "fieldtype": "Data", "options": "item_link", "width": 110},
 		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "lot", "label": _("Lot"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "qty", "label": _("Qty (lbs)"), "fieldtype": "Float", "width": 90},

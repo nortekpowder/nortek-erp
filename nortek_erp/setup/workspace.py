@@ -35,6 +35,7 @@ SHORTCUTS = [
 	("Customers", "DocType", "Customer", "List"),
 	("Products", "DocType", "Item", "List"),
 	("Returns", "DocType", "Return Claim", "List"),
+	("Inventory", "Report", "Inventory", ""),
 	("Committed to Orders", "Report", "Committed to Orders", ""),
 	("Lots", "DocType", "Batch", "List"),
 	("Empty Lots", "Report", "Empty Lots", ""),

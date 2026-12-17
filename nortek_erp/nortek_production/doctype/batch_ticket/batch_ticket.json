@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "creation": "2026-12-15 10:00:00.000000",
- "modified": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-17 16:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -35,6 +35,7 @@
   "finish_section",
   "warehouse",
   "finished_qty",
+  "box_size",
   "column_break_4",
   "completed_at",
   "stock_entry",
@@ -184,6 +185,13 @@
    "label": "Finished (lbs)",
    "fieldtype": "Float",
    "read_only": 1
+  },
+  {
+   "fieldname": "box_size",
+   "fieldtype": "Float",
+   "label": "Box Size (lbs)",
+   "default": "50",
+   "description": "Finished lbs are boxed in this size; the lot's full boxes and partial are worked out from it."
   },
   {
    "fieldname": "column_break_4",

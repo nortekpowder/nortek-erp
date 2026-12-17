@@ -47,6 +47,8 @@ function complete(frm) {
 			description: __("From the lot program. Typed in by hand.") },
 		{ fieldname: "warehouse", fieldtype: "Link", options: "Warehouse", label: __("Shelf Location"), reqd: 1,
 			default: frm.doc.warehouse, get_query: () => ({ filters: { is_group: 0 } }) },
+		{ fieldname: "box_size", fieldtype: "Float", label: __("Box Size (lbs)"), reqd: 1,
+			default: frm.doc.box_size || 50 },
 	], (v) => call(frm, "complete", v), __("Complete batch"), __("Put into stock"));
 }
 
