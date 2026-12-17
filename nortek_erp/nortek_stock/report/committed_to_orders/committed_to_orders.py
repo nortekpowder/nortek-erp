@@ -51,7 +51,7 @@ def on_hand(item_codes):
 
 def _columns():
 	return [
-		{"fieldname": "item_code", "label": _("Product Code"), "fieldtype": "Link", "options": "Item", "width": 115},
+		{"fieldname": "item_code", "label": _("Product Code"), "fieldtype": "Data", "options": "item_link", "width": 115},
 		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 190},
 		{"fieldname": "item_group", "label": _("Group"), "fieldtype": "Link", "options": "Item Group", "width": 110},
 		{"fieldname": "on_hand", "label": _("On Hand (lbs)"), "fieldtype": "Float", "width": 110},

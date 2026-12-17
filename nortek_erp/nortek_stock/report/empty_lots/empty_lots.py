@@ -10,7 +10,7 @@ def execute(filters=None):
 		order_by="modified desc")
 	return [
 		{"fieldname": "lot", "label": _("Lot"), "fieldtype": "Link", "options": "Batch", "width": 130},
-		{"fieldname": "item", "label": _("Product Code"), "fieldtype": "Link", "options": "Item", "width": 115},
+		{"fieldname": "item", "label": _("Product Code"), "fieldtype": "Data", "options": "item_link", "width": 115},
 		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "manufacturing_date", "label": _("Lot Date"), "fieldtype": "Date", "width": 95},
 		{"fieldname": "nortek_lot_note", "label": _("Notes"), "fieldtype": "Data", "width": 260},

@@ -74,6 +74,66 @@ def inventory_rows(wb):
 			yield r
 
 
+# Column positions of the lot sheets. The workbook's Inventory tab holds a Total column; the newer STOCK tab of
+# "1-Inventory-2026.xlsx" (Tom, Dec 17) has Qty Stock = Box Size x Full Box + Partial.
+INVENTORY_COLS = {"code": 2, "lot": 4, "box": 5, "full": 6, "partial": 7, "qty": 8, "location": 9, "customer": 10,
+	"notes": 11}
+STOCK_COLS = {"code": 2, "lot": 4, "qty": 5, "box": 6, "full": 7, "partial": 8, "location": 9, "customer": 10,
+	"notes": 11}
+
+
+def stock_rows(wb):
+	"""STOCK tab rows (after the header) that have a product code."""
+	for i, r in enumerate(wb["STOCK"].iter_rows(values_only=True)):
+		if i > 0 and r and len(r) > 2 and s(r[2]):
+			yield r
+
+
+def lot_records(sheet_rows, cols, report):
+	"""One record per lot. A lot split over two places has a row per place. A lot number that two products
+	share gets the product code added for the second product (ERP lot numbers are unique)."""
+
+	def num(v):
+		return v if isinstance(v, (int, float)) else 0
+
+	inv = [tuple(r) + (None,) * 12 for r in sheet_rows if len(r) > cols["lot"] and s(r[cols["lot"]])]
+	codes_by_lot = collections.defaultdict(set)
+	for r in inv:
+		codes_by_lot[s(r[cols["lot"]]).upper()].add(s(r[cols["code"]]))
+	lots = {}
+	for r in inv:
+		code, lot = s(r[cols["code"]]), s(r[cols["lot"]]).upper()
+		made = lot_date(lot)
+		total = num(r[cols["qty"]])
+		if total <= 0:
+			report["lots_empty_skipped"].append(lot)
+			continue
+		if len(codes_by_lot[lot]) > 1 and code != sorted(codes_by_lot[lot])[0]:
+			report["lots_renamed"].append({"lot": lot, "code": code, "loaded_as": f"{lot}-{code}"})
+			lot = f"{lot}-{code}"
+		rec = lots.setdefault(lot, {"batch_id": lot, "item": code, "manufacturing_date": None, "box_size": None,
+			"full_boxes": 0, "partial_lb": 0, "notes": [], "places": []})
+		rec["manufacturing_date"] = made.isoformat() if made else None
+		if num(r[cols["box"]]) and not rec["box_size"]:
+			rec["box_size"] = r[cols["box"]]
+		rec["full_boxes"] += int(num(r[cols["full"]]))
+		rec["partial_lb"] += num(r[cols["partial"]])
+		rec["places"].append({"location": s(r[cols["location"]]), "qty": round(float(total), 3)})
+		# Tom (Dec 10): Reserved For / Customer is kept as a note on the lot, not a hold.
+		if s(r[cols["customer"]]):
+			rec["notes"].append(f"Reserved For: {s(r[cols['customer']])}")
+		if s(r[cols["notes"]]):
+			rec["notes"].append(s(r[cols["notes"]]))
+	return list(lots.values())
+
+
+def build_stock(path):
+	"""Lots from the STOCK tab of the inventory file."""
+	wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+	report = collections.defaultdict(list)
+	return lot_records(stock_rows(wb), STOCK_COLS, report), report
+
+
 def norm_zip(z, country):
 	z = s(z)
 	if country == "US" and z.isdigit() and 3 <= len(z) < 5:
@@ -374,36 +434,7 @@ def build(path):
 	# ---- lots (Tom, Dec 10: load the Inventory tab's lots into their bins, $0 cost) ----------
 	# One record per lot. A lot split over two places has a row per place. A lot number that two products
 	# share gets the product code added for the second product (ERP lot numbers are unique).
-	inv = [r for r in inventory_rows(wb) if len(r) > 4 and s(r[4])]
-	codes_by_lot = collections.defaultdict(set)
-	for r in inv:
-		codes_by_lot[s(r[4]).upper()].add(s(r[2]))
-	lots = {}
-	for r in inv:
-		r = tuple(r) + (None,) * 12
-		code, lot = s(r[2]), s(r[4]).upper()
-		made = lot_date(lot)
-		total = r[8] if isinstance(r[8], (int, float)) else 0
-		if total <= 0:
-			report["lots_empty_skipped"].append(lot)
-			continue
-		if len(codes_by_lot[lot]) > 1 and code != sorted(codes_by_lot[lot])[0]:
-			report["lots_renamed"].append({"lot": lot, "code": code, "loaded_as": f"{lot}-{code}"})
-			lot = f"{lot}-{code}"
-		rec = lots.setdefault(lot, {"batch_id": lot, "item": code, "manufacturing_date": None, "box_size": None,
-			"full_boxes": 0, "partial_lb": 0, "notes": [], "places": []})
-		rec["manufacturing_date"] = made.isoformat() if made else None
-		if isinstance(r[5], (int, float)) and not rec["box_size"]:
-			rec["box_size"] = r[5]
-		rec["full_boxes"] += int(r[6]) if isinstance(r[6], (int, float)) else 0
-		rec["partial_lb"] += r[7] if isinstance(r[7], (int, float)) else 0
-		rec["places"].append({"location": s(r[9]), "qty": round(float(total), 3)})
-		# Tom (Dec 10): Reserved For is kept as a note on the lot, not a hold.
-		if s(r[10]):
-			rec["notes"].append(f"Reserved For: {s(r[10])}")
-		if s(r[11]):
-			rec["notes"].append(s(r[11]))
-	out["Lot"] = list(lots.values())
+	out["Lot"] = lot_records(inventory_rows(wb), INVENTORY_COLS, report)
 
 	# ---- returns (Tom, Dec 8: move the Returns tab into the ERP) ----------------
 	def fmt(v):

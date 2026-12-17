@@ -195,3 +195,27 @@ def test_opening_chunks_keep_a_product_together(monkeypatch):
 	rows = [("A", "B1", 1, "L1"), ("A", "B2", 1, "L2"), ("A", "B1", 1, "L3"), ("B", "B1", 1, "L4"), ("C", "B1", 1, "L5")]
 	chunks = list(opening._chunks(rows))
 	assert [[r[0] for r in c] for c in chunks] == [["A", "A", "A"], ["B", "C"]]
+
+
+def test_stock_tab(tmp_path):
+	"""The STOCK tab of the Dec 17 inventory file: Qty Stock, then Box Size, Full Box, Partial."""
+	from nortek_erp.nortek_migration import workbook
+
+	wb = openpyxl.Workbook()
+	ws = wb.active
+	ws.title = "STOCK"
+	ws.append([None, None, "CODE", "Description", "Lot No", "Qty Stock", "Box Size", "Full Box", "Partial",
+		"Location", "CUSTOMER", "NOTES"])
+	ws.append(["S", "A004", "P9SA4", "Sparkle Silver", "SD26068A", 343.4, 50, 6, 43.4, "B3-4", None, None])
+	ws.append(["S", "A004", "P9SA4", "Sparkle Silver", "sd25024l", 44, 44, 1, 0, "B3-4/R6 FLOOR", "GUNDERLIN", "x"])
+	ws.append([None, None, "P9SA6", "Sparkle Silver", "SD16099C", 0, 50, 0, 0, "R2-2", None, None])
+	path = tmp_path / "inv.xlsx"
+	wb.save(path)
+	lots, report = workbook.build_stock(path)
+	by = {l["batch_id"]: l for l in lots}
+	assert set(by) == {"SD26068A", "SD25024L"}
+	a = by["SD26068A"]
+	assert (a["item"], a["box_size"], a["full_boxes"], a["partial_lb"], a["places"]) == (
+		"P9SA4", 50, 6, 43.4, [{"location": "B3-4", "qty": 343.4}])
+	assert by["SD25024L"]["notes"] == ["Reserved For: GUNDERLIN", "x"]
+	assert report["lots_empty_skipped"] == ["SD16099C"]

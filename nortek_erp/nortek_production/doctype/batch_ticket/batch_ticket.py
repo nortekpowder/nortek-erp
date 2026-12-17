@@ -88,7 +88,9 @@ class BatchTicket(Document):
 		return row.step
 
 	@frappe.whitelist()
-	def complete(self, lot_no=None, warehouse=None):
+	def complete(self, lot_no=None, warehouse=None, box_size=None):
+		if box_size not in (None, ""):
+			self.box_size = flt(box_size)
 		if lot_no:
 			self.lot_no = lot_no
 		if warehouse:
@@ -107,6 +109,7 @@ class BatchTicket(Document):
 		self.validate()  # uppercases and checks the lot before anything is posted
 		self.finished_qty = flt(grinding.finish_weight)
 		self.stock_entry = receive_lot(self)
+		set_boxes(self)
 		self.status = "Complete"
 		self.completed_at = now_datetime()
 		self.flags.moving_step = True
@@ -139,6 +142,16 @@ def receive_lot(ticket):
 	se.insert(ignore_permissions=True)
 	se.submit()
 	return se.name
+
+
+def set_boxes(ticket):
+	from nortek_erp.nortek_stock.boxes import split
+
+	box = flt(ticket.box_size) or 50
+	qty = flt(frappe.db.get_value("Batch", ticket.lot_no, "batch_qty")) or ticket.finished_qty
+	full, partial = split(qty, box)
+	frappe.db.set_value("Batch", ticket.lot_no, {"nortek_box_size": box, "nortek_full_boxes": full,
+		"nortek_partial_lb": partial}, update_modified=False)
 
 
 def refresh_days_since_mixing():

@@ -82,3 +82,15 @@ Any tax is handled in QuickBooks.
 - Custom orders without a lot (Tom, Dec 17): an open Custom Color order line with no lot yet shows orange in Order
   Lines ("No lot yet" / "No batch ticket"). It clears automatically once a batch ticket for that product lists the order
   and has its lot number typed in. Order Lines has a "Needs Batch Ticket" view of these lines.
+
+## Inventory like the STOCK sheet (Tom, Dec 17)
+- Product Code columns in the Nortek reports show the code only; the description is in its own column.
+- Inventory report: one row per lot and shelf, in the STOCK tab's order: Code, Description, Lot No, Qty Stock,
+  Box Size, Full Box, Partial, Shelf Location, Customer (the lot's "Reserved For" note), Notes.
+- Box counts live on the lot and move with the stock (`nortek_stock/boxes.py`): whole boxes come off Full Box, the
+  rest off Partial, opening a box when Partial runs short. Shelf moves don't change them. If the counts stop adding
+  up to the lbs on hand they're rebuilt from the lbs. They can also be edited by hand on the lot.
+- Completing a batch ticket asks the box size (default 50) and sets the lot's boxes from the finished lbs.
+- `refresh_inventory(file_name)` sets every lot to match the STOCK tab of an uploaded inventory file: lbs per shelf
+  (Stock Reconciliation at $0) and box counts. Lots not in the file go to 0, except lots made by batch tickets.
+- The prod guard now checks Frappe Cloud's internal site name too (erpnext-ekc-hlx.v.frappe.cloud).
