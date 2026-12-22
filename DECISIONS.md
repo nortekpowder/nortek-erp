@@ -103,3 +103,23 @@ Any tax is handled in QuickBooks.
   line. The lot stays blank until someone types it and starts Mixing.
 - A line is never sent twice (the line keeps its Batch Ticket). The same color can have several batches at once.
   Deleting a ticket frees the line.
+
+## Phase 5: Shipping (Tom, Dec 22)
+- A shipment is an ERPNext Delivery Note. A submitted sales order has a **Ship** button that starts one with the
+  lines still to ship. Past-due customers stay blocked (Phase 2).
+- Lots: when a shipment is saved, each line without a lot gets the oldest lot with stock (by lot date), and a custom
+  line gets its batch ticket's lot first. A line bigger than one lot is split over the next lots; anything over
+  what's on hand stays on a line with no lot. The lot and shelf can be changed before submitting; a lot typed in by
+  hand moves the line to the shelf that holds it. Boxes come off the lot on submit (Phase 3 box tracking).
+- BOL: one per shipment, numbered like the workbook (`SO2932-1`, `SO2932-2`, ...; a redo/amend keeps its number).
+  Print format "Nortek BOL" follows the workbook's BOL tab (Class 85, NMFC 149980-01, FOB Rome NY, CHEMTREC and
+  warranty text). Ship via, BOL ship date, est. delivery, gross weight (default 50, skids only), notes and each line's
+  box count and package size can be edited after shipping (Update). A PDF of the BOL is saved on the shipment when it
+  ships (`SO2932-1-v1.pdf`) and again with "Save BOL PDF" after an edit (`-v2`, ...); the shipment's own version
+  history records every field change.
+- Packing slip: print format "Nortek Packing Slip", one per shipment, no prices.
+- Tracking # and freight cost are typed by hand, optional, and editable after shipping. Freight is the carrier's
+  cost only; the shipping team marks it up (the workbook's 1.2 markup is not applied).
+- Shipped Today: report like the Shipments tab (one row per product line; freight once per shipment), defaulting to
+  today. Emailed each weekday at 4 PM New York time to the addresses in Nortek Shipping Settings. Sending needs the
+  outgoing mail account (admin@nortekpowder.com) to be set up.

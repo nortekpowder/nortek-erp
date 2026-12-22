@@ -1,0 +1,78 @@
+{#- Nortek packing slip: one with every shipment (Tom, Dec 22). No prices. -#}
+{%- set ctx = nortek_bol_context(doc) -%}
+<style>
+	.nk { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
+	.nk table { width: 100%; border-collapse: collapse; }
+	.nk td, .nk th { padding: 3px 5px; vertical-align: top; }
+	.nk .title { font-size: 20px; font-weight: bold; text-align: right; }
+	.nk .co { font-size: 16px; font-weight: bold; }
+	.nk .lbl { font-weight: bold; white-space: nowrap; width: 1%; }
+	.nk .lines th { border-top: 1px solid #000; border-bottom: 1px solid #000; text-align: left; }
+	.nk .lines td { border-bottom: 1px dotted #999; }
+	.nk .num { text-align: right; white-space: nowrap; }
+	.nk .tot td { border-top: 2px solid #000; font-weight: bold; }
+</style>
+<div class="nk">
+	<table>
+		<tr>
+			<td>
+				<div class="co">Nortek Powder Coating</div>
+				5900 Success Drive, Rome, NY 13440<br>
+				315-337-2339 Phone &nbsp; 315-337-4587 Fax<br>
+				info@nortekpowder.com
+			</td>
+			<td class="title">PACKING SLIP<br><span style="font-size:14px">{{ doc.nortek_bol_no or doc.name }}</span></td>
+		</tr>
+	</table>
+	<br>
+	<table>
+		<tr>
+			<td style="width:50%">
+				<table>
+					<tr><td class="lbl">Ship to:</td><td><b>{{ doc.customer_name }}</b><br>{{ doc.shipping_address or doc.address_display or "" }}</td></tr>
+					<tr><td class="lbl">Contact:</td><td>{{ doc.contact_display or "" }}</td></tr>
+				</table>
+			</td>
+			<td style="width:50%">
+				<table>
+					<tr><td class="lbl">Sales Order #:</td><td>{{ ctx.sales_order or "" }}</td></tr>
+					<tr><td class="lbl">Your PO #:</td><td>{{ doc.po_no or "" }}</td></tr>
+					<tr><td class="lbl">Order Date:</td><td>{{ frappe.utils.formatdate(ctx.order_date) if ctx.order_date else "" }}</td></tr>
+					<tr><td class="lbl">Ship Date:</td><td>{{ frappe.utils.formatdate(doc.nortek_ship_date or doc.posting_date) }}</td></tr>
+					<tr><td class="lbl">Ship Via:</td><td>{{ doc.nortek_ship_via or "" }}</td></tr>
+					{%- if doc.nortek_tracking_no %}
+					<tr><td class="lbl">Tracking #:</td><td>{{ doc.nortek_tracking_no }}</td></tr>
+					{%- endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+	<br>
+	<table class="lines">
+		<tr>
+			<th style="width:5%">#</th><th style="width:12%">Code</th><th>Description</th><th style="width:13%">Lot No</th>
+			<th class="num" style="width:8%">Boxes</th><th class="num" style="width:9%">Pkg Size</th><th class="num" style="width:12%">Shipped</th>
+		</tr>
+		{%- for row in doc.items %}
+		<tr>
+			<td>{{ loop.index }}</td>
+			<td>{{ row.item_code }}</td>
+			<td>{{ row.item_name }}</td>
+			<td>{{ row.batch_no or "" }}</td>
+			<td class="num">{{ row.nortek_boxes or "" }}</td>
+			<td class="num">{{ frappe.utils.fmt_money(row.nortek_box_size, 1) ~ " lb" if row.nortek_box_size else "" }}</td>
+			<td class="num">{{ frappe.utils.fmt_money(row.stock_qty or row.qty, 1) }} lb</td>
+		</tr>
+		{%- endfor %}
+		<tr class="tot">
+			<td></td><td></td><td>TOTAL</td><td></td>
+			<td class="num">{{ ctx.boxes or "" }}</td><td></td>
+			<td class="num">{{ frappe.utils.fmt_money(ctx.net_weight, 1) }} lb</td>
+		</tr>
+	</table>
+	{%- if doc.nortek_bol_notes %}
+	<br><div><b>Notes:</b> {{ doc.nortek_bol_notes | e | replace("\n", "<br>") }}</div>
+	{%- endif %}
+	<br><br>
+	<div>Questions about this shipment? Call 315-337-2339 or email info@nortekpowder.com.</div>
+</div>

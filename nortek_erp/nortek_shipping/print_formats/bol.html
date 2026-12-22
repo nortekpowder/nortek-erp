@@ -1,0 +1,108 @@
+{#- Nortek Bill of Lading, laid out like the workbook's BOL tab (Tom, Dec 22). One per shipment. -#}
+{%- set ctx = nortek_bol_context(doc) -%}
+<style>
+	.nk { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
+	.nk table { width: 100%; border-collapse: collapse; }
+	.nk td, .nk th { padding: 3px 5px; vertical-align: top; }
+	.nk .head td { padding: 0 5px; }
+	.nk .title { font-size: 20px; font-weight: bold; text-align: right; }
+	.nk .co { font-size: 16px; font-weight: bold; }
+	.nk .box { border: 1px solid #000; }
+	.nk .lbl { font-weight: bold; white-space: nowrap; width: 1%; }
+	.nk .lines th { border-top: 1px solid #000; border-bottom: 1px solid #000; text-align: left; }
+	.nk .lines td { border-bottom: 1px dotted #999; }
+	.nk .num { text-align: right; white-space: nowrap; }
+	.nk .tot td { border-top: 2px solid #000; font-weight: bold; }
+	.nk .foot td { border: 1px solid #000; }
+	.nk .small { font-size: 8px; line-height: 1.25; }
+</style>
+<div class="nk">
+	<table class="head">
+		<tr>
+			<td>
+				<div class="co">Nortek Powder Coating</div>
+				5900 Success Drive, Rome, NY 13440<br>
+				315-337-2339 Phone &nbsp; 315-337-4587 Fax<br>
+				info@nortekpowder.com
+			</td>
+			<td class="title">BILL OF LADING<br><span style="font-size:14px">BOL # {{ doc.nortek_bol_no or doc.name }}</span></td>
+		</tr>
+	</table>
+	<br>
+	<table>
+		<tr>
+			<td style="width:50%">
+				<table>
+					<tr><td class="lbl">Sales Order #:</td><td>{{ ctx.sales_order or "" }}</td></tr>
+					<tr><td class="lbl">Customer Name:</td><td>{{ doc.customer_name }}</td></tr>
+					<tr><td class="lbl">Customer Order No:</td><td>{{ doc.po_no or "" }}</td></tr>
+					<tr><td class="lbl">Order Date:</td><td>{{ frappe.utils.formatdate(ctx.order_date) if ctx.order_date else "" }}</td></tr>
+					<tr><td class="lbl">Contact:</td><td>{{ doc.contact_display or "" }}</td></tr>
+					<tr><td class="lbl">Email:</td><td>{{ doc.contact_email or "" }}</td></tr>
+					<tr><td class="lbl">Phone No:</td><td>{{ doc.contact_mobile or doc.get("contact_phone") or "" }}</td></tr>
+				</table>
+			</td>
+			<td style="width:50%">
+				<table>
+					<tr><td class="lbl">Ship to:</td><td>{{ doc.shipping_address or doc.address_display or "" }}</td></tr>
+					<tr><td class="lbl">Ship Via:</td><td>{{ doc.nortek_ship_via or "" }}</td></tr>
+					<tr><td class="lbl">Ship Date:</td><td>{{ frappe.utils.formatdate(doc.nortek_ship_date or doc.posting_date) }}</td></tr>
+					<tr><td class="lbl">Est. Delivery:</td><td>{{ frappe.utils.formatdate(doc.nortek_est_delivery) if doc.nortek_est_delivery else "" }}</td></tr>
+					{%- if doc.nortek_tracking_no %}
+					<tr><td class="lbl">Tracking #:</td><td>{{ doc.nortek_tracking_no }}</td></tr>
+					{%- endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+	<br>
+	<table class="lines">
+		<tr>
+			<th style="width:5%">Items</th><th style="width:12%">Code</th><th>Description</th><th style="width:13%">Lot No</th>
+			<th class="num" style="width:7%">QTY</th><th class="num" style="width:9%">Pkg Size</th><th class="num" style="width:11%">Total</th>
+		</tr>
+		{%- for row in doc.items %}
+		<tr>
+			<td>{{ loop.index }}</td>
+			<td>{{ row.item_code }}</td>
+			<td>{{ row.item_name }}</td>
+			<td>{{ row.batch_no or "" }}</td>
+			<td class="num">{{ row.nortek_boxes or "" }}</td>
+			<td class="num">{{ frappe.utils.fmt_money(row.nortek_box_size, 1) ~ " lb" if row.nortek_box_size else "" }}</td>
+			<td class="num">{{ frappe.utils.fmt_money(row.stock_qty or row.qty, 1) }} lb</td>
+		</tr>
+		{%- endfor %}
+		<tr class="tot">
+			<td></td><td></td><td>NET WEIGHT/LBS</td><td></td>
+			<td class="num">{{ ctx.boxes or "" }}</td><td></td>
+			<td class="num">{{ frappe.utils.fmt_money(ctx.net_weight, 1) }} lb</td>
+		</tr>
+	</table>
+	<br>
+	<table>
+		<tr><td class="lbl">GROSS WEIGHT (SKIDS ONLY):</td><td>{{ frappe.utils.fmt_money(doc.nortek_gross_weight, 1) ~ " lb" if doc.nortek_gross_weight else "" }}</td></tr>
+		<tr><td class="lbl">Class "85" POWDER COATING</td><td></td></tr>
+		<tr><td class="lbl">NMFC# 149980-01</td><td></td></tr>
+	</table>
+	<br>
+	<table class="foot">
+		<tr><td class="lbl">TERMS</td><td class="lbl">SHIP VIA</td><td class="lbl">F.O.B.</td><td class="lbl">Sales Rep</td></tr>
+		<tr><td>{{ ctx.terms }}</td><td>{{ doc.nortek_ship_via or "" }}</td><td>ROME, NY</td><td>{{ ctx.sales_rep }}</td></tr>
+	</table>
+	<br>
+	<table>
+		<tr><td class="lbl">NOTES:</td><td>{{ (doc.nortek_bol_notes or "") | e | replace("\n", "<br>") }}</td></tr>
+	</table>
+	<br>
+	<div style="font-weight:bold">FOR CHEMICAL EMERGENCY: &nbsp; CALL CHEMTREC &nbsp; DAY OR NIGHT &nbsp; 800-424-9300</div>
+	<div class="small">Important Warranty and Disclaimer: The information contained herein is to the best of our knowledge,
+	true and accurate. All recommendations or suggestions for use are made without guarantee, since the conditions of use are
+	beyond our control. The performance characteristics of these products vary according to product application, operating
+	conditions, and materials applied to. Since these factors can affect results, we recommended that you perform your own
+	test to determine to your satisfaction whether the product is acceptable and is suitable for your particular purpose
+	under your own operating conditions prior to using any product in full scale production. Seller warrants the product to
+	be free from defects in materials and workmanship. Such warranty is exclusive and is in lieu of any other warranty.
+	Nortek Corporation disclaims any liability incurred in connection with the use of our products and information
+	contained herein. No representative of ours has authority to waive or change these provisions, which applies to all
+	product sales.</div>
+</div>
