@@ -12,6 +12,16 @@ frappe.ui.form.on("Sales Order", {
 		} else if (frm.doc.docstatus < 2) {
 			frm.fields_dict.items.grid.add_custom_button(__("Send to Production"), () => nortek_send_to_production(frm));
 		}
+		// Tom (Dec 22): ship the lines still to ship. Lots are suggested on the shipment, oldest first.
+		if (frm.doc.docstatus === 1 && !["Closed", "On Hold", "Completed"].includes(frm.doc.status)
+			&& flt(frm.doc.per_delivered) < 100) {
+			frm.add_custom_button(__("Ship"), () => {
+				frappe.model.open_mapped_doc({
+					method: "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note",
+					frm: frm,
+				});
+			}).addClass("btn-primary");
+		}
 	},
 	customer(frm) {
 		if (!frm.doc.customer) return;

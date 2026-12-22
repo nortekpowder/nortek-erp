@@ -1,0 +1,59 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 10:00:00.000000",
+ "modified": "2026-12-22 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Nortek Shipping",
+ "name": "Nortek Shipping Settings",
+ "issingle": 1,
+ "links": [],
+ "states": [],
+ "field_order": [
+  "send_shipped_today",
+  "shipped_today_recipients",
+  "send_when_nothing_shipped"
+ ],
+ "fields": [
+  {
+   "fieldname": "send_shipped_today",
+   "label": "Email Shipped Today each weekday at 4 PM",
+   "fieldtype": "Check",
+   "default": "1"
+  },
+  {
+   "fieldname": "shipped_today_recipients",
+   "label": "Send To",
+   "fieldtype": "Small Text",
+   "depends_on": "send_shipped_today",
+   "description": "Email addresses, one per line."
+  },
+  {
+   "fieldname": "send_when_nothing_shipped",
+   "label": "Send even when nothing shipped",
+   "fieldtype": "Check",
+   "default": "0",
+   "depends_on": "send_shipped_today"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

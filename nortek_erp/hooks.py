@@ -18,6 +18,10 @@ after_install = "nortek_erp.setup.install.after_migrate"
 after_migrate = "nortek_erp.setup.install.after_migrate"
 
 BOXES = "nortek_erp.nortek_stock.boxes.track_boxes"
+SHIP = "nortek_erp.nortek_shipping.shipment."
+
+# The BOL and packing slip print formats call this for order date, terms, sales rep and totals.
+jinja = {"methods": [SHIP + "nortek_bol_context"]}
 
 doc_events = {
 	"Item": {
@@ -26,8 +30,11 @@ doc_events = {
 	},
 	"Sales Order": {"validate": "nortek_erp.nortek_selling.sales_order.warn_past_due"},
 	"Delivery Note": {
+		"before_insert": SHIP + "set_bol_number",
+		"before_validate": SHIP + "pick_lots",
+		"validate": SHIP + "default_ship_date",
 		"before_submit": "nortek_erp.nortek_selling.sales_order.block_past_due_shipment",
-		"on_submit": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
+		"on_submit": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots", SHIP + "save_bol_on_submit"],
 		"on_cancel": [BOXES, "nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
 	},
 	"Stock Entry": {
@@ -42,6 +49,7 @@ doc_events = {
 
 doctype_js = {
 	"Sales Order": "public/js/sales_order.js",
+	"Delivery Note": "public/js/delivery_note.js",
 	"Customer": "public/js/order_history_button.js",
 	"Item": "public/js/order_history_button.js",
 }
@@ -54,4 +62,6 @@ scheduler_events = {
 		"nortek_erp.nortek_production.doctype.batch_ticket.batch_ticket.refresh_days_since_mixing",
 	],
 	"hourly": ["nortek_erp.nortek_stock.stock_hooks.flag_empty_lots"],
+	# Shipped Today email, weekdays at 4 PM site time (America/New_York).
+	"cron": {"0 16 * * 1-5": ["nortek_erp.nortek_shipping.daily.send_shipped_today"]},
 }

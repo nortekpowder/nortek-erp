@@ -42,6 +42,9 @@ SHORTCUTS = [
 	("New Batch Ticket", "DocType", "Batch Ticket", "New"),
 	("Production Board", "DocType", "Batch Ticket", "Kanban"),
 	("Batch Tickets", "DocType", "Batch Ticket", "List"),
+	("Shipments", "DocType", "Delivery Note", "List"),
+	("Shipped Today", "Report", "Shipped Today", ""),
+	("Shipping Settings", "DocType", "Nortek Shipping Settings", ""),
 ]
 
 
