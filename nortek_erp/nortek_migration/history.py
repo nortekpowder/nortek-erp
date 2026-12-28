@@ -30,8 +30,25 @@ SO_COLS = {"date": 0, "so": 1, "customer": 2, "po": 3, "code": 4, "desc": 5, "qt
 # Shipments tab columns (0-based), header on row 3.
 SHIP_COLS = {"date": 0, "so": 1, "customer": 2, "code": 3, "desc": 4, "lot": 5, "qty": 6, "price": 7, "method": 8,
 	"tracking": 9, "bol": 10, "freight": 11, "billed": 12, "notes": 13, "total": 14}
-# Workbook spellings Tom confirmed for a customer (workbook name -> ERP customer). Add to this, never guess.
-CUSTOMER_MATCHES = {}
+# Workbook spellings Tom confirmed for a customer (workbook name -> ERP customer or location row). Add to this,
+# never guess. Tom, Dec 28: the 14 matches in /mnt/project-files/phase-6/customer-matches-to-confirm.csv.
+# Still open: TROJAN POWDER COATING, Armstrong World Industries, Aluminox Manufacturing - LAUDERDALE LAKES.
+CUSTOMER_MATCHES = {
+	"TYMETAL - Tymetal Corp": "Tymetal Corporation",
+	"TYMETAL": "Tymetal Corporation",
+	"LeAtelier Paris - LeAtelier Paris Haute Design, LLC": "LeAtelier Paris:L'atelier Paris Haute Design, LLC",
+	"Alpha Processing": "Alpha Processing CO Inc.",
+	"Giering Metal Finishing, Inc. - Hamden": "Giering Metal Finishing, Inc. - Hamden Plant",
+	"Peerless Coating LLC - Hawthorne 2": "Peerless Coating LLC",
+	"VM Choppy & Sons., LLC.": "VM Choppy & Sons",
+	"Arsenal New York - Send Panels Location": "Arsenal New York",
+	"Race Metalsmiths": "RACE Metalsmiths, Inc.",
+	"ACRO - FAB. LTD": "ACRO - FAB LTD.",
+	"Daniels Signs, Inc.": "Daniels Sign Company",
+	"Mid-West Innovators, Inc.:Coating Concepts, Inc. - Coating Concepts, Inc": "Mid-West Innovators, Inc. - Coating Concepts, Inc.",
+	"Actron": "Actron Engineering",
+	"The FSW Group - Durokote Powder": "The FSW Group - Durokote",
+}
 
 
 def s(v):
