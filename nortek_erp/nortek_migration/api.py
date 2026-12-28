@@ -335,3 +335,50 @@ def run_inventory_refresh(file_name=None, rows=None):
 		frappe.log_error(title="Nortek inventory refresh")
 	frappe.cache.set_value(STOCK_STATUS_KEY, status)
 	return status
+
+
+HISTORY_STATUS_KEY = "nortek_history_import"
+
+
+@frappe.whitelist(methods=["POST"])
+def import_order_history(file_name, matches=None, prod_go_ahead=None, prod_go_ahead_confirm=None):
+	"""Load the workbook's sales orders and shipments (Phase 6) from an uploaded File, in the background.
+	matches: optional {workbook customer name: ERP customer} Tom confirmed. Poll history_status."""
+	frappe.only_for("System Manager")
+	_refuse_prod(prod_go_ahead, prod_go_ahead_confirm)
+	frappe.get_doc("File", file_name)
+	if isinstance(matches, str):
+		matches = json.loads(matches) if matches else None
+	frappe.cache.set_value(HISTORY_STATUS_KEY, {"state": "queued", "file": file_name})
+	frappe.enqueue(run_order_history, queue="long", timeout=4 * 3600, file_name=file_name, matches=matches)
+	return {"state": "queued"}
+
+
+@frappe.whitelist()
+def history_status():
+	frappe.only_for("System Manager")
+	return frappe.cache.get_value(HISTORY_STATUS_KEY)
+
+
+def run_order_history(file_name, matches=None):
+	from nortek_erp.nortek_migration import history_load
+
+	status = {"state": "running", "file": file_name}
+
+	def save():
+		frappe.cache.set_value(HISTORY_STATUS_KEY, status)
+
+	save()
+	try:
+		path = frappe.get_doc("File", file_name).get_full_path()
+		history_load.run(path, status, save, matches)
+		orders = status.get("orders", {})
+		orders["errors_sample"] = orders.get("errors", [])[:20]
+		orders["errors"] = len(orders.get("errors", []))
+		status["state"] = "done"
+	except Exception:
+		status["state"] = "failed"
+		status["error"] = frappe.get_traceback()[-2000:]
+		frappe.log_error(title="Nortek order history import")
+	save()
+	return status

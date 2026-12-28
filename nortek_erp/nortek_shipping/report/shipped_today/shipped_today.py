@@ -1,5 +1,6 @@
 """Shipped Today (Tom, Dec 22): one row per product line shipped, like the workbook's Shipments tab.
-Defaults to today; pick other dates to look back. Freight is the cost only and shows once per shipment."""
+Defaults to today; pick other dates to look back,
+including shipments from before the ERP (Shipment Log, loaded from the workbook). Freight is the cost only and shows once per shipment."""
 
 import frappe
 from frappe import _
@@ -40,22 +41,34 @@ def get_rows(from_date, to_date, customer=None):
 		where dn.docstatus = 1 and dn.is_return = 0
 			and coalesce(dn.nortek_ship_date, dn.posting_date) between %(from)s and %(to)s{cond}
 		order by ship_date, dn.nortek_bol_no, dn.name, dni.idx""", args, as_dict=True)
+	# Shipments from before the ERP (the workbook's Shipments tab, loaded as Shipment Log).
+	lines += frappe.db.sql(f"""
+		select sl.ship_date, sl.sales_order, coalesce(sl.customer, sl.customer_name) as customer, sl.item_code,
+			sl.item_name, sl.lot_no as lot, sl.qty, sl.rate, sl.ship_method as ship_via, sl.tracking_no,
+			sl.bol_no, null as delivery_note, sl.freight_cost, sl.notes, sl.amount,
+			coalesce(sl.bol_no, concat(sl.ship_date, '|', coalesce(sl.sales_order, sl.customer_name, ''))) as shipment_key
+		from `tabShipment Log` sl
+		where sl.ship_date between %(from)s and %(to)s{cond.replace("dn.customer", "sl.customer")}
+		order by sl.ship_date, sl.bol_no, sl.name""", args, as_dict=True)
+	for r in lines:
+		r.setdefault("shipment_key", r.delivery_note)
+	lines.sort(key=lambda r: (str(r.ship_date), r.bol_no or "", r.shipment_key or ""))
 	seen = set()
 	for r in lines:
-		if r.delivery_note in seen:
+		if r.shipment_key in seen:
 			r.freight_cost = None  # once per shipment
-		seen.add(r.delivery_note)
+		seen.add(r.shipment_key)
 	return lines
 
 
 def summary(rows):
-	shipments = {r.delivery_note for r in rows}
+	shipments = {r.get("shipment_key") or r.delivery_note for r in rows}
 	return {
 		"shipments": len(shipments),
 		"lbs": flt(sum(flt(r.qty) for r in rows), 1),
 		"amount": flt(sum(flt(r.amount) for r in rows), 2),
 		"freight": flt(sum(flt(r.freight_cost) for r in rows), 2),
-		"no_tracking": len({r.delivery_note for r in rows if not r.tracking_no}),
+		"no_tracking": len({r.get("shipment_key") or r.delivery_note for r in rows if not r.tracking_no}),
 	}
 
 

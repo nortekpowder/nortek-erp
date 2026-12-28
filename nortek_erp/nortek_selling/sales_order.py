@@ -14,7 +14,7 @@ def past_due_message(customer):
 
 def warn_past_due(doc, method=None):
 	"""Sales Order.validate: warn (never block) when the customer is past due (Tom, Dec 8)."""
-	if not doc.customer or not (doc.is_new() or doc.has_value_changed("customer")):
+	if doc.flags.nortek_history or not doc.customer or not (doc.is_new() or doc.has_value_changed("customer")):
 		return
 	msg = past_due_message(doc.customer)
 	if msg:

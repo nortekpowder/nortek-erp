@@ -1,7 +1,7 @@
 """Order history by customer or by product (Tom, Dec 8): SO #, date, lot, quantity and price per line.
 
 Lots come from the submitted Delivery Notes against each line (the batch field or the serial/batch
-bundle). Historical lots loaded in Phase 6 will come from the Shipment Log.
+bundle) and, for orders loaded from the workbook, from the Shipment Log.
 """
 
 import frappe
@@ -82,6 +82,9 @@ def _lots(so_details):
 		select dni.so_detail, sbe.batch_no as lot from `tabDelivery Note Item` dni
 		join `tabSerial and Batch Entry` sbe on sbe.parent = dni.serial_and_batch_bundle
 		where dni.docstatus = 1 and dni.so_detail in %(ids)s and ifnull(sbe.batch_no, '') != ''
+		union
+		select sl.so_detail, sl.lot_no as lot from `tabShipment Log` sl
+		where sl.so_detail in %(ids)s and ifnull(sl.lot_no, '') != ''
 		""",
 		{"ids": tuple(so_details)},
 		as_dict=True,
