@@ -60,12 +60,17 @@ def get_custom_fields():
 			# Tom (Dec 8): ship via comes from the customer profile and fills in when an order is started.
 			{"fieldname": "nortek_ship_via", "label": "Ship Via", "fieldtype": "Data", "insert_after": "po_date",
 			 "fetch_from": "customer.preferred_ship_via", "fetch_if_empty": 1, "in_standard_filter": 1},
+			# Phase 6: orders loaded from the workbook keep its numbers; shipped lbs come from its Shipments tab.
+			{"fieldname": "nortek_history", "label": "Loaded from Workbook", "fieldtype": "Check",
+			 "insert_after": "nortek_ship_via", "read_only": 1, "no_copy": 1, "in_standard_filter": 1},
 		],
 		# Tom (Dec 17): each order line can be sent to production; the line keeps its batch ticket.
 		"Sales Order Item": [
 			{"fieldname": "nortek_batch_ticket", "label": "Batch Ticket", "fieldtype": "Link",
 			 "options": "Batch Ticket", "insert_after": "delivery_date", "read_only": 1, "allow_on_submit": 1,
 			 "no_copy": 1, "in_list_view": 1, "columns": 1},
+			{"fieldname": "nortek_line_note", "label": "Line Note", "fieldtype": "Small Text",
+			 "insert_after": "nortek_batch_ticket", "allow_on_submit": 1},
 		],
 		# Shipping (Tom, Dec 22): BOL number SO#-N, BOL details, tracking # and freight cost. Everything but the
 		# BOL number can be edited after shipping; tracking and freight are optional, freight is cost only.

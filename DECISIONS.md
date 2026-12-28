@@ -123,3 +123,20 @@ Any tax is handled in QuickBooks.
 - Shipped Today: report like the Shipments tab (one row per product line; freight once per shipment), defaulting to
   today. Emailed each weekday at 4 PM New York time to the addresses in Nortek Shipping Settings. Sending needs the
   outgoing mail account (admin@nortekpowder.com) to be set up.
+
+## Phase 6: order history from the workbook (Tom, Dec 28)
+- Tom sent the Dec 28 workbook and picked "load these orders into the ERP". `import_order_history(file_name)`
+  loads it in the background (prod needs the site name typed twice); `history_status` reports progress.
+- Every order keeps its workbook number. Orders whose lines are all Fulfilled or Cancelled are loaded submitted and
+  Closed. Orders with an Unfulfilled, Partially Fulfilled or Requested line stay open; each line's shipped lbs (the
+  workbook's Shipped column) are counted on the line, so Ship only offers what's left. Fulfilled lines count as fully
+  shipped. Cancelled lines of an open order and zero-lb lines are left out and reported. No Delivery Notes: history
+  never touches stock (CLAUDE.md). Line notes go in Line Note; orders are flagged "Loaded from Workbook".
+- Customers match by exact name, then letter case, then the customer families and the folded "Customer - Location"
+  rows (those orders ship to the location's address). Anything else is reported with the closest customers and left
+  out until Tom confirms a match (`history.CUSTOMER_MATCHES` or the `matches` argument). Never guessed.
+- The Shipments tab becomes Shipment Log records (lot, tracking #, BOL #, freight cost and billed, notes), linked to
+  the order line with the same SO and product. Order History shows their lots; Shipped Today shows them for past dates.
+- Re-running with a newer file adds new orders, updates shipped lbs, and closes orders that finished. An order number
+  that already exists as a real ERP order is never touched (a cancelled one is renamed <SO>-CANCELLED so the
+  workbook order can load). The SO counter moves up to the highest number loaded.
