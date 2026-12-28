@@ -106,6 +106,11 @@ def _create(o, company, addresses):
 
 def _refresh(o):
 	so = frappe.get_doc("Sales Order", o["name"])
+	if so.docstatus == 2 and not so.get("nortek_history"):
+		# A cancelled ERP order using a workbook number (dev test orders): move it aside and load the real one.
+		frappe.rename_doc("Sales Order", so.name, f"{so.name}-CANCELLED", force=True, show_alert=False)
+		_create(o, frappe.db.get_value("Sales Order", f"{so.name}-CANCELLED", "company"), {})
+		return "created"
 	if not so.get("nortek_history") or so.docstatus != 1:
 		return "real"
 	before = (so.status, [flt(r.delivered_qty) for r in so.items])

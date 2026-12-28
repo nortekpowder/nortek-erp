@@ -138,4 +138,5 @@ Any tax is handled in QuickBooks.
 - The Shipments tab becomes Shipment Log records (lot, tracking #, BOL #, freight cost and billed, notes), linked to
   the order line with the same SO and product. Order History shows their lots; Shipped Today shows them for past dates.
 - Re-running with a newer file adds new orders, updates shipped lbs, and closes orders that finished. An order number
-  that already exists as a real ERP order is never touched. The SO counter moves up to the highest number loaded.
+  that already exists as a real ERP order is never touched (a cancelled one is renamed <SO>-CANCELLED so the
+  workbook order can load). The SO counter moves up to the highest number loaded.
