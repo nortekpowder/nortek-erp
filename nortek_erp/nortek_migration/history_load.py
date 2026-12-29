@@ -22,6 +22,7 @@ def run(path, status, save_status, matches=None):
 	from nortek_erp.setup.selling import SO_PREFIX, _bump_series
 
 	out, wb_report = build(path)
+	status["customers_added"] = add_new_customers(path, out, wb_report, matches)
 	customers = frappe.get_all("Customer", pluck="name")
 	orders, shipments, report = history.load(path, customers, wb_report["customer_aliases"],
 		wb_report["location_map"], matches)
@@ -35,7 +36,7 @@ def run(path, status, save_status, matches=None):
 	missing = codes - have
 	if missing:
 		res = upsert("Item", [r for r in out["Item"] if r["item_code"].upper() in missing], "item_code")
-		status["items_added"] = res.get("inserted", 0)
+		status["items_added"] = res.get("created", 0)
 	canon = {c.upper(): c for c in frappe.get_all("Item", pluck="name")}
 
 	company = frappe.defaults.get_global_default("company") or frappe.get_all("Company", pluck="name", limit=1)[0]
@@ -75,6 +76,24 @@ def run(path, status, save_status, matches=None):
 	return status
 
 
+def add_new_customers(path, out, wb_report, matches=None):
+	"""Customers that are on the workbook's Customers tab but not in the ERP yet, and that orders use, are added
+	from that tab (same rules as the Phase 1 load). Ship-to locations ("Ship-to location of ...") are not:
+	those wait for Tom to say which customer they belong to."""
+	from nortek_erp.nortek_migration.api import upsert
+
+	customers = frappe.get_all("Customer", pluck="name")
+	_, _, report = history.load(path, customers, wb_report["customer_aliases"], wb_report["location_map"], matches)
+	wanted = {u["customer"] for u in report.get("unmatched_names", [])}
+	recs = [c for c in out["Customer"] if c["customer_name"] in wanted
+		and "ship-to location" not in (c.get("customer_details") or "").lower()]
+	if not recs:
+		return []
+	res = upsert("Customer", recs, "customer_name")
+	return [c["customer_name"] for c in recs if frappe.db.exists("Customer", c["customer_name"])] + (
+		[{"errors": res["errors"]}] if res["errors"] else [])
+
+
 def _address(key, cache):
 	if not key:
 		return None
@@ -99,6 +118,8 @@ def _create(o, company, addresses):
 			"nortek_line_note": ln["note"] or None})
 	so.flags.ignore_permissions = True
 	so.flags.nortek_history = True
+	# The workbook reuses PO text like "EMAIL" or "PANELS" across orders; ERPNext would refuse the second one.
+	so.validate_po = lambda: None
 	so.insert(set_name=o["name"])
 	so.submit()
 	_set_shipped(so, o)
@@ -148,7 +169,8 @@ def load_shipments(records):
 	for so, code, name in frappe.db.sql("""select soi.parent, soi.item_code, soi.name from `tabSales Order Item` soi
 			join `tabSales Order` so on so.name = soi.parent where so.docstatus = 1 order by soi.idx"""):
 		lines.setdefault((so, code.upper()), name)
-	so_names = set(frappe.get_all("Sales Order", filters={"docstatus": 1}, pluck="name"))
+	so_customer = dict(frappe.get_all("Sales Order", filters={"docstatus": 1}, fields=["name", "customer"], as_list=True))
+	so_names = set(so_customer)
 	items = {c.upper(): c for c in frappe.get_all("Item", pluck="name")}
 	for i, rec in enumerate(records, 1):
 		frappe.db.savepoint("nortek_ship")
@@ -157,6 +179,9 @@ def load_shipments(records):
 			rec["item_code"] = items.get(rec["item_code"].upper())
 			if rec["sales_order"] not in so_names:
 				rec["sales_order"] = None
+			if not rec.get("customer") and rec["sales_order"]:
+				# The Shipments tab often uses short names ("UPC", "WAVE GA"); the order says who it was.
+				rec["customer"] = so_customer.get(rec["sales_order"])
 			rec["so_detail"] = lines.get((rec["sales_order"], (rec["item_code"] or "").upper())) if rec["sales_order"] else None
 			old = existing.get(rec["source_key"])
 			if old:

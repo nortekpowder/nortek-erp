@@ -85,6 +85,10 @@ class CustomerMatcher:
 		self.aliases = aliases or {}
 		self.locations = location_map or {}
 		self.matches = {**CUSTOMER_MATCHES, **(matches or {})}
+		# A confirmed match works both ways: the ERP may still hold the older spelling (e.g. dev loaded before
+		# a customer was renamed on the Customers tab).
+		for a, b in list(self.matches.items()):
+			self.matches.setdefault(b, a)
 
 	def __call__(self, name):
 		name = s(name)
