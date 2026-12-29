@@ -99,3 +99,11 @@ def test_shipments(tmp_path):
 	assert (ships[0]["lot_no"], ships[0]["bol_no"], ships[0]["freight_cost"]) == ("SD26330A", "SO10-1", 12.5)
 	assert ships[2]["customer"] is None and ships[2]["customer_name"] == "OLD NAME INC"
 	assert report["shipments_unmatched_customer"] == ["OLD NAME INC"]
+
+
+def test_confirmed_match_works_both_ways():
+	# Dev/prod may still hold the older spelling of a renamed customer.
+	m = history.CustomerMatcher(["Daniels Signs, Inc."], matches={"Daniels Signs, Inc.": "Daniels Sign Company"})
+	assert m("Daniels Sign Company") == ("Daniels Signs, Inc.", None)
+	m = history.CustomerMatcher(["Daniels Sign Company"], matches={"Daniels Signs, Inc.": "Daniels Sign Company"})
+	assert m("Daniels Signs, Inc.") == ("Daniels Sign Company", None)
